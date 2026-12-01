@@ -149,6 +149,7 @@ class CompanyManagementTests {
 	@Test
 	void aCustomerCannotBeSentWithoutAnRfqPrefixAndAnErgoSaveFillsOrKeepsIt() throws Exception {
 		long id = idOf(create(asRfq, "CUSTOMER"));
+		Contacts.allToMain(mvc, asRfq, id);
 		jdbc.update("UPDATE companies SET rfq_prefix = NULL WHERE company_id = ?", id); // a draft from before this rule
 		mvc.perform(get("/api/companies/{id}", id).header(HttpHeaders.AUTHORIZATION, asRfq))
 			.andExpect(jsonPath("$.missing", contains("RFQ prefix")));
@@ -173,13 +174,18 @@ class CompanyManagementTests {
 		long id = idOf(mvc.perform(json(post("/api/companies"), """
 				{"type": "SUPPLIER", "profile": {"name": "Bare supplier"}}""", asRfq)));
 		mvc.perform(get("/api/companies/{id}", id).header(HttpHeaders.AUTHORIZATION, asRfq))
-			.andExpect(jsonPath("$.missing", contains("country", "address", "registration or tax number",
-					"main contact name and email", "audit report")));
+			.andExpect(jsonPath("$.missing", contains("business type", "country",
+					"registered address (street, city, state, postal code)", "registration or tax number",
+					"main contact (name, job title, email, phone)",
+					"contact roles (commercial, quality, accounts, logistics, management)", "audit report")));
 		mvc.perform(post("/api/companies/{id}/send-for-approval", id).header(HttpHeaders.AUTHORIZATION, asRfq))
 			.andExpect(status().isUnprocessableContent())
 			.andExpect(jsonPath("$.detail").value(containsString("registration or tax number")));
 
 		mvc.perform(json(put("/api/companies/{id}", id), FULL_PROFILE.formatted("Bare supplier"), asRfq))
+			.andExpect(status().isOk());
+		Contacts.allToMain(mvc, asRfq, id);
+		mvc.perform(get("/api/companies/{id}", id).header(HttpHeaders.AUTHORIZATION, asRfq))
 			.andExpect(jsonPath("$.missing", contains("audit report")));
 		// a supplier is not sent without its audit report (client question 14)
 		mvc.perform(post("/api/companies/{id}/send-for-approval", id).header(HttpHeaders.AUTHORIZATION, asRfq))
@@ -205,6 +211,9 @@ class CompanyManagementTests {
 		String asKam = accounts.bearer(kam);
 		long kamCustomer = idOf(create(asKam, "CUSTOMER"));
 		long otherCustomer = idOf(create(asRfq, "CUSTOMER"));
+		for (long company : new long[] { supplier, kamCustomer, otherCustomer }) {
+			Contacts.allToMain(mvc, asRfq, company);
+		}
 
 		for (String token : new String[] { asManagement, accounts.bearer(accounts.user(ergo, Role.ERGO_QUALITY)),
 				accounts.bearer(accounts.user(supplierX, Role.SUPPLIER_RFQ)) }) {
@@ -326,6 +335,7 @@ class CompanyManagementTests {
 	@Test
 	void whoeverSentTheCompanyForApprovalCannotReviewItEither() throws Exception {
 		long id = idOf(create(asRfq, "SUPPLIER")); // registered by someone else
+		Contacts.allToMain(mvc, asRfq, id);
 		Audits.supplierAudit(mvc, asQuality(), id);
 		User both = accounts.user(ergo, Role.ERGO_RFQ, Role.ERGO_MANAGEMENT);
 		MvcResult login = accounts.login(both);
@@ -711,8 +721,10 @@ class CompanyManagementTests {
 
 	/** Everything the client's minimum list (question 15) asks for, so the company can be sent for approval. */
 	private static final String FULL_PROFILE = """
-			{"name": "%s", "addressLine1": "Plot 4, MIDC", "city": "Pune", "country": "India", "taxId": "29ABCDE1234F1Z5",
-			 "primaryContactName": "Asha Rao", "primaryContactEmail": "asha@example.dev"}""";
+			{"name": "%s", "businessType": "MANUFACTURER", "addressLine1": "Plot 4, MIDC", "city": "Pune",
+			 "state": "Maharashtra", "postalCode": "411019", "country": "India", "taxId": "29ABCDE1234F1Z5",
+			 "primaryContactName": "Asha Rao", "primaryContactJobTitle": "Director",
+			 "primaryContactEmail": "asha@example.dev", "primaryContactPhone": "+91 20 5555 0100"}""";
 
 	/** Creates from a raw body and checks the RFQ prefix the new company came back with. */
 	private void create(String token, String body, String expectedPrefix) throws Exception {
@@ -730,6 +742,7 @@ class CompanyManagementTests {
 	/** Created and sent for approval by the same caller; a supplier first gets its audit report from ERGO Quality. */
 	private long pending(String token, String type) throws Exception {
 		long id = idOf(create(token, type));
+		Contacts.allToMain(mvc, token, id);
 		if (type.equals("SUPPLIER")) {
 			Audits.supplierAudit(mvc, asQuality(), id);
 		}

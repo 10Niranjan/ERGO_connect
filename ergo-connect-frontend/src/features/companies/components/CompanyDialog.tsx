@@ -4,6 +4,7 @@ import { useAppSelector } from '../../../app/store'
 import type { CompanyType } from '../../../auth/authSlice'
 import { problemMessage } from '../../../shared/problem'
 import {
+  BUSINESS_TYPE_LABELS,
   TYPE_LABELS,
   useCreateCompanyMutation,
   useUpdateCompanyMutation,
@@ -11,23 +12,39 @@ import {
   type CompanyProfile,
 } from '../companiesApi'
 
-// Optional profile fields of SRS 13.2.1, in form order, with the backend's length limits.
-const DETAILS: [Exclude<keyof CompanyProfile, 'name' | 'rfqPrefix'>, string, number][] = [
+type TextKey = Exclude<keyof CompanyProfile, 'name' | 'rfqPrefix' | 'businessType' | 'yearEstablished' | 'employeeCount'>
+
+// The text fields of the profile (SRS 13.2.1 and the client's registration items), in form order, with the backend's limits.
+const DETAILS: [TextKey, string, number][] = [
+  ['shortName', 'Short or trading name', 100],
   ['addressLine1', 'Address line 1', 200],
   ['addressLine2', 'Address line 2', 200],
   ['city', 'City', 100],
   ['state', 'State', 100],
   ['country', 'Country', 100],
   ['postalCode', 'Postal code', 20],
-  ['taxId', 'Tax ID / GST / VAT', 50],
+  ['taxId', 'Registration or tax number', 50],
   ['website', 'Website', 200],
+  ['industries', 'Industries served', 500],
   ['primaryContactName', 'Primary contact name', 200],
+  ['primaryContactJobTitle', 'Primary contact job title', 100],
   ['primaryContactEmail', 'Primary contact email', 254],
   ['primaryContactPhone', 'Primary contact phone', 30],
 ]
 
-// The client's minimum before a company can be sent for approval (question 15); the backend enforces it.
-const NEEDED_FOR_APPROVAL = new Set<keyof CompanyProfile>(['addressLine1', 'city', 'country', 'taxId', 'primaryContactName', 'primaryContactEmail'])
+// What the client requires before a company can be sent for approval; the backend enforces it.
+const NEEDED_FOR_APPROVAL = new Set<keyof CompanyProfile>([
+  'addressLine1',
+  'city',
+  'state',
+  'postalCode',
+  'country',
+  'taxId',
+  'primaryContactName',
+  'primaryContactJobTitle',
+  'primaryContactEmail',
+  'primaryContactPhone',
+])
 
 interface Props {
   /** null = add a new company of one of {@link types} */
@@ -49,8 +66,12 @@ export function CompanyDialog({ company, types = ['CUSTOMER', 'SUPPLIER'], onClo
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const text = (name: string) => String(form.get(name) ?? '').trim() || null
+    const number = (name: string) => (text(name) === null ? null : Number(text(name)))
     const profile = {
       ...Object.fromEntries(DETAILS.map(([name]) => [name, text(name)])),
+      businessType: text('businessType'),
+      yearEstablished: number('yearEstablished'),
+      employeeCount: number('employeeCount'),
       name: String(form.get('name')).trim(),
       rfqPrefix: showPrefix ? text('rfqPrefix')?.toUpperCase() ?? null : (company?.profile.rfqPrefix ?? null),
     } as CompanyProfile
@@ -100,6 +121,34 @@ export function CompanyDialog({ company, types = ['CUSTOMER', 'SUPPLIER'], onClo
             required
             slotProps={{ htmlInput: { maxLength: 200 } }}
             sx={{ gridColumn: '1 / -1' }}
+          />
+          <TextField
+            name="businessType"
+            label="Business type"
+            select
+            defaultValue={company?.profile.businessType ?? ''}
+            helperText={ergoUser ? 'Needed for approval' : undefined}
+          >
+            <MenuItem value="">Not chosen</MenuItem>
+            {Object.entries(BUSINESS_TYPE_LABELS).map(([value, label]) => (
+              <MenuItem key={value} value={value}>
+                {label}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            name="yearEstablished"
+            label="Year established"
+            type="number"
+            defaultValue={company?.profile.yearEstablished ?? ''}
+            slotProps={{ htmlInput: { min: 1800, max: new Date().getFullYear() } }}
+          />
+          <TextField
+            name="employeeCount"
+            label="Number of employees"
+            type="number"
+            defaultValue={company?.profile.employeeCount ?? ''}
+            slotProps={{ htmlInput: { min: 1, max: 10000000 } }}
           />
           {DETAILS.map(([name, label, maxLength]) => (
             <TextField

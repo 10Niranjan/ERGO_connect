@@ -4,12 +4,15 @@ import java.util.List;
 import java.util.Set;
 
 import com.ergo.connect.common.security.CompanyType;
+import com.ergo.connect.common.validation.NotInvisiblyBlank;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 public final class CompanyDtos {
@@ -18,12 +21,19 @@ public final class CompanyDtos {
 	}
 
 	/** The editable part of a company (SRS §13.2.1). Code, type and status are never edited through it. */
-	public record CompanyProfile(@NotBlank @Size(max = 200) String name, @Size(max = 200) String addressLine1,
+	public record CompanyProfile(@NotInvisiblyBlank @Size(max = 200) String name, @Size(max = 200) String addressLine1,
 			@Size(max = 200) String addressLine2, @Size(max = 100) String city, @Size(max = 100) String state,
 			@Size(max = 100) String country, @Size(max = 20) String postalCode, @Size(max = 50) String taxId,
 			@Size(max = 200) String website, @Size(max = 200) String primaryContactName,
 			@Email @Size(max = 254) String primaryContactEmail, @Size(max = 30) String primaryContactPhone,
-			@Pattern(regexp = "[A-Z0-9]{2,6}") String rfqPrefix) {
+			@Pattern(regexp = "[A-Z0-9]{2,6}") String rfqPrefix, @Size(max = 100) String shortName, BusinessType businessType,
+			@Min(1800) @Max(2100) Integer yearEstablished, @Positive @Max(10_000_000) Integer employeeCount,
+			@Size(max = 500) String industries, @Size(max = 100) String primaryContactJobTitle) {
+	}
+
+	/** The client's list for item 3. */
+	public enum BusinessType {
+		MANUFACTURER, TRADER_DISTRIBUTOR, OEM, SERVICE_PROVIDER
 	}
 
 	/** The company number is given automatically (CUS-00001 / SUP-00001, client question 27). */

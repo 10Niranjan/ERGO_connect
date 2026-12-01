@@ -1,6 +1,6 @@
 # Registration tabs and company suspension: build plan
 
-Date: 2026-12-01. Status: **approved; slice 0 done except the production database (release blocker); slice 1 done and tested, not yet committed or released (866 tests, 0 failures, 1 skip); slices 2-7 not started.**
+Date: 2026-12-01. Status: **approved; slice 0 done except the production database (release blocker); slice 1 committed (f60a479); slice 2 done, see git log; slices 3-7 not started. Nothing pushed or released.**
 Baseline before any code (commit 223c4e9): backend 861 tests, 0 failures, 1 deliberate skip; frontend lint 0 errors / 27 warnings; build passes.
 Source: the client's filled "Registration Information Lists and Follow-up Questions" PDF (40 fields, 18a-f, C1-C4), plus the 19 November answers.
 The client is not to be asked anything more, so every gap is decided here (section 2).
@@ -73,6 +73,9 @@ Each slice is: migration, backend with tests, frontend, security review.
 - Extra contacts, plus one role table keyed (company, role), so the database allows only one responsible person per role.
 - Company users may edit these (C3) but cannot blank a required field.
 - **Done when:** send and approve both refuse each missing item by name; a role cannot have two people.
+- Also built: a company page with these tabs (Management had no way to see what it approves).
+- Decided while building: "registered address" means street, city, state **and** postal code; a country without states or postal codes enters "-".
+- For slice 3 onwards: the older companies in the system show a long "Still needed" list until completed (D9).
 
 ### Slice 3: Process, Quality, Compliance
 - Links to the existing process, material and coating lists; factory addresses; machines (rows or an uploaded list); capacity; subcontracting.
@@ -106,6 +109,7 @@ Each slice is: migration, backend with tests, frontend, security review.
 - Update seed data, the process-flow document and the client guide.
 - Full verify, frontend lint and build, browser walk as each role.
 - Release only on your explicit go: back up, deploy, click through production.
+- **After releasing:** tell ERGO users to reload the app. A tab still running the old screens would save a company without the new fields and clear them.
 - **Before releasing V48:** list the production company codes (a supplier holding a `CUS-` shaped code would free it for reuse). V48 cannot be undone: rolling back means restoring the database backup, on the demo as well as production.
 
 ## 5. The check-and-fix loop

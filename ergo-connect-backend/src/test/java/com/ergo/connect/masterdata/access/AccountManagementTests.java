@@ -140,12 +140,15 @@ class AccountManagementTests {
 	void noAccountsInACompanyThatIsNotApproved() throws Exception {
 		long pending = JsonPath.<Number>read(mvc.perform(json(post("/api/companies"),
 				"""
-						{"type": "SUPPLIER", "profile": {"name": "Pending Co %d", "addressLine1": "Plot 1", "city": "Pune",
+						{"type": "SUPPLIER", "profile": {"name": "Pending Co %d", "businessType": "OEM",
+						 "addressLine1": "Plot 1", "city": "Pune", "state": "Maharashtra", "postalCode": "411019",
 						 "country": "India", "taxId": "29ABCDE1234F1Z5", "primaryContactName": "A Rao",
-						 "primaryContactEmail": "a@example.dev"}}""".formatted(SEQ.incrementAndGet()), asRfq))
+						 "primaryContactJobTitle": "Owner", "primaryContactEmail": "a@example.dev",
+						 "primaryContactPhone": "+91 20 5555 0101"}}""".formatted(SEQ.incrementAndGet()), asRfq))
 			.andReturn()
 			.getResponse()
 			.getContentAsString(), "$.id").longValue();
+		Contacts.allToMain(mvc, asRfq, pending);
 		Audits.supplierAudit(mvc, accounts.bearer(accounts.user(ergo, Role.ERGO_QUALITY)), pending);
 		mvc.perform(post("/api/companies/{id}/send-for-approval", pending).header(HttpHeaders.AUTHORIZATION, asRfq))
 			.andExpect(status().isOk());

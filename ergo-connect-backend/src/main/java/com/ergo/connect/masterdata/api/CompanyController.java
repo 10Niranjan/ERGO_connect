@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ergo.connect.common.security.CompanyType;
+import com.ergo.connect.masterdata.access.CompanyContactDtos.ContactsRequest;
+import com.ergo.connect.masterdata.access.CompanyContactDtos.ContactsView;
+import com.ergo.connect.masterdata.access.CompanyContactService;
 import com.ergo.connect.masterdata.access.CompanyDtos.CompanyProfile;
 import com.ergo.connect.masterdata.access.CompanyDtos.CompanyRequest;
 import com.ergo.connect.masterdata.access.CompanyDtos.CompanyView;
@@ -43,8 +46,11 @@ class CompanyController {
 
 	private final CompanyService companies;
 
-	CompanyController(CompanyService companies) {
+	private final CompanyContactService contacts;
+
+	CompanyController(CompanyService companies, CompanyContactService contacts) {
 		this.companies = companies;
+		this.contacts = contacts;
 	}
 
 	/**
@@ -73,6 +79,19 @@ class CompanyController {
 	@PreAuthorize(EDITORS)
 	CompanyView update(@PathVariable long id, @Valid @RequestBody CompanyProfile body) {
 		return companies.update(id, body);
+	}
+
+	/** Every role within record scope, like the company itself. */
+	@GetMapping("/{id}/contacts")
+	ContactsView contacts(@PathVariable long id) {
+		return contacts.get(id);
+	}
+
+	/** Replaces the company's contacts; the same roles and record rules as editing the company. */
+	@PutMapping("/{id}/contacts")
+	@PreAuthorize(EDITORS)
+	ContactsView saveContacts(@PathVariable long id, @Valid @RequestBody ContactsRequest body) {
+		return contacts.save(id, body);
 	}
 
 	@PostMapping("/{id}/approve")

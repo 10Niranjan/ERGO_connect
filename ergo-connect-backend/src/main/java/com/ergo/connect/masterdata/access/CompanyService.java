@@ -7,9 +7,12 @@ import static com.ergo.connect.masterdata.access.CompanyStatus.INFO_REQUESTED;
 import static com.ergo.connect.masterdata.access.CompanyStatus.PENDING_APPROVAL;
 import static com.ergo.connect.masterdata.access.CompanyStatus.REJECTED;
 
+import java.time.Year;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -25,6 +28,8 @@ import com.ergo.connect.common.exception.ApiException;
 import com.ergo.connect.common.security.CompanyType;
 import com.ergo.connect.common.security.CurrentUser;
 import com.ergo.connect.common.security.Role;
+import com.ergo.connect.common.validation.Blank;
+import com.ergo.connect.masterdata.access.CompanyContactDtos.ContactRole;
 import com.ergo.connect.masterdata.access.CompanyDtos.CompanyAction;
 import com.ergo.connect.masterdata.access.CompanyDtos.CompanyProfile;
 import com.ergo.connect.masterdata.access.CompanyDtos.CompanyRequest;
@@ -64,13 +69,16 @@ public class CompanyService {
 
 	private final CompanyAssessmentRepository assessments;
 
+	private final CompanyContactRoleRepository contactRoles;
+
 	CompanyService(CompanyRepository companies, UserRepository users, AuditLogService audit, Notifier notifier,
-			CompanyAssessmentRepository assessments) {
+			CompanyAssessmentRepository assessments, CompanyContactRoleRepository contactRoles) {
 		this.companies = companies;
 		this.users = users;
 		this.audit = audit;
 		this.notifier = notifier;
 		this.assessments = assessments;
+		this.contactRoles = contactRoles;
 	}
 
 	/**
@@ -154,6 +162,26 @@ public class CompanyService {
 	public CompanyView update(long id, CompanyProfile profile) {
 		CurrentUser me = CurrentUser.get();
 		Company company = visible(me, id);
+		requireEditable(me, company);
+		Map<String, String> filled = requiredDetails(company);
+		apply(company, profile, me);
+		// a company may correct its own details (confirmation C3), not take away what is required of it
+		if (me.companyType() != CompanyType.ERGO) {
+			Map<String, String> after = requiredDetails(company);
+			List<String> emptied = filled.keySet()
+				.stream()
+				.filter(detail -> !blank(filled.get(detail)) && blank(after.get(detail)))
+				.toList();
+			if (!emptied.isEmpty()) {
+				throw ApiException.unprocessable("These are required and cannot be left empty: " + String.join(", ", emptied));
+			}
+		}
+		fillRfqPrefix(company, me);
+		return toView(company, me);
+	}
+
+	/** Layer 2 of every change to a company, its contacts included: the edit right, and nothing while it waits. */
+	void requireEditable(CurrentUser me, Company company) {
 		if (!canEdit(me, company)) {
 			throw ApiException.forbidden("You cannot edit this company");
 		}
@@ -161,9 +189,10 @@ public class CompanyService {
 		if (company.status == PENDING_APPROVAL) {
 			throw ApiException.conflict("The company is waiting for ERGO Management's decision and cannot be changed now");
 		}
-		apply(company, profile, me);
-		fillRfqPrefix(company, me);
-		return toView(company, me);
+	}
+
+	boolean editableNow(CurrentUser me, Company company) {
+		return canEdit(me, company) && company.status != PENDING_APPROVAL;
 	}
 
 	/**
@@ -232,10 +261,11 @@ public class CompanyService {
 		if (!canReview(me, company)) {
 			throw ApiException.unprocessable("You cannot review a company you registered or sent for approval yourself");
 		}
-		// question 14 also at the approval door: a supplier already pending before V47 has no audit report yet
-		if (outcome == ACTIVE && company.type == CompanyType.SUPPLIER && !assessments.existsByCompanyIdAndKind(company.id,
-				CompanyAssessmentDtos.AssessmentKind.SUPPLIER_AUDIT)) {
-			throw ApiException.unprocessable("ERGO Quality must add the supplier's audit report before it can be approved");
+		// the required list also at the approval door (decision D9): one pending from before a rule existed has gaps
+		List<String> missing = outcome == ACTIVE ? missing(company) : List.of();
+		if (!missing.isEmpty()) {
+			throw ApiException.unprocessable("The company cannot be approved while this is missing: "
+					+ String.join(", ", missing) + ". Use Ask for info to send it back.");
 		}
 		String trimmed = comment == null || comment.isBlank() ? null : comment.trim();
 		if (trimmed != null) {
@@ -269,28 +299,37 @@ public class CompanyService {
 	}
 
 	/**
-	 * The minimum information agreed with the client (question 15) that a company still lacks, including a supplier's
-	 * audit report (question 14). Business type and a supplier's processes join this list with the registration tabs
-	 * (step 2).
+	 * What a company still lacks of the information the client requires (questions 14 and 15, follow-up items 1-13):
+	 * enforced when it is sent for approval and again when it is approved. Financial, process, quality and compliance
+	 * items join with their tabs.
 	 */
 	List<String> missing(Company c) {
 		List<String> missing = new ArrayList<>();
+		if (c.businessType == null) {
+			missing.add("business type");
+		}
 		if (blank(c.country)) {
 			missing.add("country");
 		}
-		if (blank(c.addressLine1) || blank(c.city)) {
-			missing.add("address");
+		if (blank(c.addressLine1) || blank(c.city) || blank(c.state) || blank(c.postalCode)) {
+			missing.add("registered address (street, city, state, postal code)");
 		}
 		if (blank(c.taxId)) {
 			missing.add("registration or tax number");
 		}
-		if (blank(c.primaryContactName) || blank(c.primaryContactEmail)) {
-			missing.add("main contact name and email");
-		}
 		if (c.type == CompanyType.CUSTOMER && blank(c.rfqPrefix)) { // only a draft from before it was filled automatically
 			missing.add("RFQ prefix");
 		}
-		// ponytail: one exists-query per supplier row in a list; batch it if the company list ever grows large
+		if (blank(c.primaryContactName) || blank(c.primaryContactJobTitle) || blank(c.primaryContactEmail)
+				|| blank(c.primaryContactPhone)) {
+			missing.add("main contact (name, job title, email, phone)");
+		}
+		// ponytail: a query or two per company row in a list; batch them if the company list ever grows large
+		Set<ContactRole> unassigned = EnumSet.allOf(ContactRole.class);
+		contactRoles.findByCompanyId(c.id).forEach(assigned -> unassigned.remove(assigned.role));
+		if (!unassigned.isEmpty()) {
+			missing.add("contact roles (" + CompanyContactService.names(unassigned) + ")");
+		}
 		if (c.type == CompanyType.SUPPLIER && !assessments.existsByCompanyIdAndKind(c.id,
 				CompanyAssessmentDtos.AssessmentKind.SUPPLIER_AUDIT)) {
 			missing.add("audit report");
@@ -298,8 +337,25 @@ public class CompanyService {
 		return missing;
 	}
 
+	/** The required details typed into the profile, each under the name a refusal gives it. */
+	private static Map<String, String> requiredDetails(Company c) {
+		Map<String, String> details = new LinkedHashMap<>();
+		details.put("business type", c.businessType == null ? null : c.businessType.name());
+		details.put("country", c.country);
+		details.put("street", c.addressLine1);
+		details.put("city", c.city);
+		details.put("state", c.state);
+		details.put("postal code", c.postalCode);
+		details.put("registration or tax number", c.taxId);
+		details.put("main contact name", c.primaryContactName);
+		details.put("main contact job title", c.primaryContactJobTitle);
+		details.put("main contact email", c.primaryContactEmail);
+		details.put("main contact phone", c.primaryContactPhone);
+		return details;
+	}
+
 	private static boolean blank(String value) {
-		return value == null || value.isBlank();
+		return Blank.is(value);
 	}
 
 	/** CUS-00001 / SUP-00001; skips a number some older company already uses as its typed-in code. */
@@ -368,6 +424,9 @@ public class CompanyService {
 	}
 
 	private void apply(Company company, CompanyProfile profile, CurrentUser me) {
+		if (profile.yearEstablished() != null && profile.yearEstablished() > Year.now().getValue()) {
+			throw ApiException.unprocessable("The year established cannot be in the future");
+		}
 		// The RFQ prefix shapes ERGO's RFQ numbers, so only ERGO sets it; a customer's own edit leaves it as it is. Left
 		// empty it stays as it is too: it is required of a customer, and clearing it would restart its number series.
 		String prefix = profile.rfqPrefix();
@@ -377,18 +436,24 @@ public class CompanyService {
 			}
 			company.rfqPrefix = prefix;
 		}
-		company.name = profile.name().trim();
-		company.addressLine1 = profile.addressLine1();
-		company.addressLine2 = profile.addressLine2();
-		company.city = profile.city();
-		company.state = profile.state();
-		company.country = profile.country();
-		company.postalCode = profile.postalCode();
-		company.taxId = profile.taxId();
-		company.website = profile.website();
-		company.primaryContactName = profile.primaryContactName();
-		company.primaryContactEmail = profile.primaryContactEmail();
-		company.primaryContactPhone = profile.primaryContactPhone();
+		company.name = Blank.clean(profile.name());
+		company.addressLine1 = Blank.clean(profile.addressLine1());
+		company.addressLine2 = Blank.clean(profile.addressLine2());
+		company.city = Blank.clean(profile.city());
+		company.state = Blank.clean(profile.state());
+		company.country = Blank.clean(profile.country());
+		company.postalCode = Blank.clean(profile.postalCode());
+		company.taxId = Blank.clean(profile.taxId());
+		company.website = Blank.clean(profile.website());
+		company.primaryContactName = Blank.clean(profile.primaryContactName());
+		company.primaryContactEmail = Blank.clean(profile.primaryContactEmail());
+		company.primaryContactPhone = Blank.clean(profile.primaryContactPhone());
+		company.primaryContactJobTitle = Blank.clean(profile.primaryContactJobTitle());
+		company.shortName = Blank.clean(profile.shortName());
+		company.businessType = profile.businessType();
+		company.yearEstablished = profile.yearEstablished();
+		company.employeeCount = profile.employeeCount();
+		company.industries = Blank.clean(profile.industries());
 	}
 
 	/** A customer ERGO saves always ends up with an RFQ prefix (client item 11, decision D4). Call after save. */
@@ -407,8 +472,11 @@ public class CompanyService {
 		if (SENDABLE.contains(c.status) && canSend(me, c)) {
 			actions.add(CompanyAction.SEND_FOR_APPROVAL);
 		}
+		List<String> missing = me.companyType() == CompanyType.ERGO && c.type != CompanyType.ERGO ? missing(c) : List.of();
 		if (c.status == PENDING_APPROVAL && canReview(me, c)) {
-			actions.add(CompanyAction.APPROVE);
+			if (missing.isEmpty()) {
+				actions.add(CompanyAction.APPROVE);
+			}
 			actions.add(CompanyAction.REJECT);
 			actions.add(CompanyAction.REQUEST_INFO);
 		}
@@ -428,7 +496,8 @@ public class CompanyService {
 		}
 		CompanyProfile profile = new CompanyProfile(c.name, c.addressLine1, c.addressLine2, c.city, c.state, c.country,
 				c.postalCode, c.taxId, c.website, c.primaryContactName, c.primaryContactEmail, c.primaryContactPhone,
-				c.rfqPrefix);
+				c.rfqPrefix, c.shortName, c.businessType, c.yearEstablished, c.employeeCount, c.industries,
+				c.primaryContactJobTitle);
 		if (me.companyType() != CompanyType.ERGO) {
 			return new CompanyResponse(c.id, c.code, c.type, c.status, profile, actions);
 		}
@@ -437,7 +506,7 @@ public class CompanyService {
 		boolean commentShown = me.role() == Role.ERGO_MANAGEMENT
 				|| ((c.status == INFO_REQUESTED || c.status == REJECTED) && canSend(me, c));
 		return new ErgoCompanyResponse(c.id, c.code, c.type, c.status, profile, actions,
-				commentShown ? c.reviewComment : null, c.type == CompanyType.ERGO ? List.of() : missing(c));
+				commentShown ? c.reviewComment : null, missing);
 	}
 
 }

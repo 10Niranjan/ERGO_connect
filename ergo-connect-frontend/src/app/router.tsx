@@ -39,6 +39,7 @@ import { AppearancePage } from '@/features/admin/pages/AppearancePage'
 import { PermissionManagementPage } from '@/features/admin/pages/PermissionManagementPage'
 import { UsersPage } from '@/features/admin/pages/UsersPage'
 import { CompaniesPage } from '@/features/companies/pages/CompaniesPage'
+import { CompanyDetailPage } from '@/features/companies/pages/CompanyDetailPage'
 import { SuppliersPage } from '@/features/companies/pages/SuppliersPage'
 import { MyCompanyPage } from '@/features/companies/pages/MyCompanyPage'
 import { CommunicationCenterPage } from '@/features/communication/pages/CommunicationCenterPage'
@@ -189,6 +190,11 @@ export const router = createBrowserRouter([
           {
             element: <RequirePermission rules={COMPANIES_VIEW} />,
             children: [{ path: '/companies', element: <CompaniesPage /> }],
+          },
+          {
+            // one company's tabs, reached from either list; the backend returns only companies in the caller's scope
+            element: <RequirePermission rules={[...COMPANIES_VIEW, ...SUPPLIERS_VIEW]} />,
+            children: [{ path: '/companies/:id', element: <CompanyDetailPage /> }],
           },
           {
             element: <RequirePermission rules={SUPPLIERS_VIEW} />,

@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import jakarta.persistence.OptimisticLockException;
+
 /**
  * Spring's RFC 9457 error handling, plus two additions: a rejected request body says which fields failed
  * ("primaryContactPhone: size must be between 0 and 30") instead of only "Invalid request content", and a change that
@@ -51,7 +53,8 @@ class ValidationErrorHandler extends ResponseEntityExceptionHandler {
 		return handleExceptionInternal(ex, body, headers, HttpStatus.BAD_REQUEST, request);
 	}
 
-	@ExceptionHandler(OptimisticLockingFailureException.class)
+	/** The second type is the same lost race raised through an EntityManager directly, which Spring does not translate. */
+	@ExceptionHandler({ OptimisticLockingFailureException.class, OptimisticLockException.class })
 	ProblemDetail concurrentChange() {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
 				"Someone else changed this record at the same time. Reload it and try again.");

@@ -284,6 +284,19 @@ class CompanyAssessmentTests {
 			.andExpect(status().isUnprocessableContent())
 			.andExpect(jsonPath("$.detail").value(containsString("audit report")));
 		Audits.supplierAudit(mvc, asQuality, legacy.id);
+		// nor with the report alone: the rest of the required list applies at approval too (decision D9)
+		mvc.perform(json(post("/api/companies/{id}/approve", legacy.id), "{}", asManagement))
+			.andExpect(status().isUnprocessableContent())
+			.andExpect(jsonPath("$.detail").value(containsString("business type")));
+		jdbc.update("""
+				UPDATE companies SET business_type = 'MANUFACTURER', country = 'India', address_line_1 = 'Plot 4', city = 'Pune',
+				  state = 'Maharashtra', postal_code = '411019', tax_id = 'T1', primary_contact_name = 'A',
+				  primary_contact_job_title = 'B', primary_contact_email = 'c@example.dev', primary_contact_phone = '1'
+				WHERE company_id = ?""", legacy.id);
+		jdbc.update("""
+				INSERT INTO company_contact_roles (company_id, contact_role)
+				SELECT ?, role FROM unnest(ARRAY['COMMERCIAL', 'QUALITY', 'ACCOUNTS', 'LOGISTICS', 'MANAGEMENT']) AS role""",
+				legacy.id);
 		mvc.perform(json(post("/api/companies/{id}/approve", legacy.id), "{}", asManagement)).andExpect(status().isOk());
 	}
 
@@ -307,8 +320,10 @@ class CompanyAssessmentTests {
 
 	private long draft(String type) throws Exception {
 		String body = "{\"type\": \"%s\", \"profile\": %s}".formatted(type, profile());
-		return idOf(mvc.perform(json(post("/api/companies"), body, asRfq)).andExpect(status().isCreated()).andReturn()
+		long id = idOf(mvc.perform(json(post("/api/companies"), body, asRfq)).andExpect(status().isCreated()).andReturn()
 			.getResponse().getContentAsString());
+		Contacts.allToMain(mvc, asRfq, id);
+		return id;
 	}
 
 	private static String customerBody() {
@@ -317,8 +332,11 @@ class CompanyAssessmentTests {
 
 	private static String profile() {
 		return """
-				{"name": "Assessed %d", "addressLine1": "Plot 4", "city": "Pune", "country": "India", "taxId": "29ABCDE1234F1Z5",
-				 "primaryContactName": "Asha Rao", "primaryContactEmail": "asha@example.dev"}""".formatted(SEQ.incrementAndGet());
+				{"name": "Assessed %d", "businessType": "MANUFACTURER", "addressLine1": "Plot 4", "city": "Pune",
+				 "state": "Maharashtra", "postalCode": "411019", "country": "India", "taxId": "29ABCDE1234F1Z5",
+				 "primaryContactName": "Asha Rao", "primaryContactJobTitle": "Director",
+				 "primaryContactEmail": "asha@example.dev", "primaryContactPhone": "+91 20 5555 0100"}"""
+			.formatted(SEQ.incrementAndGet());
 	}
 
 	private long count(long companyId) {

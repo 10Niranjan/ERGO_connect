@@ -2,66 +2,109 @@ package com.ergo.connect.masterdata.access;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
 
-import com.ergo.connect.TestcontainersConfiguration;
+import com.ergo.connect.IntegrationTest;
+import com.ergo.connect.masterdata.lookup.MasterDataService;
+
+import jakarta.persistence.EntityManager;
 
 /**
  * The dev profile (local runs and the demo) re-resolves its demo companies at every start. V48 renames their codes, so
- * a second start on such a database must still find them rather than fail.
+ * a second start on such a database must still find them rather than fail. The seeder is built by hand in the shared
+ * test context and everything is rolled back: a second application context would take over AccessPolicy's static
+ * instance and break later tests.
  */
-@SpringBootTest
-@ActiveProfiles("dev")
-@Import(TestcontainersConfiguration.class)
-@DirtiesContext
+@IntegrationTest
+@Transactional
 class DevDataSeederAfterRenumberingTest {
 
+	private static final List<String[]> DEMO = List.of(new String[] { "ERGO", "ERGO", "ERGO" },
+			new String[] { "ACME-AUTO", "Acme Automotive", "CUSTOMER" },
+			new String[] { "BHARAT-MOTORS", "Bharat Motors", "CUSTOMER" },
+			new String[] { "PRECISION-CAST", "Precision Castings", "SUPPLIER" },
+			new String[] { "SHAKTI-FORGE", "Shakti Forgings", "SUPPLIER" });
+
 	@Autowired
-	DevDataSeeder seeder;
+	CompanyRepository companies;
+
+	@Autowired
+	UserRepository users;
+
+	@Autowired
+	PasswordEncoder encoder;
+
+	@Autowired
+	MasterDataService masterData;
 
 	@Autowired
 	JdbcTemplate jdbc;
 
+	@Autowired
+	EntityManager entityManager;
+
+	DevDataSeeder seeder;
+
+	/** A dev database as it was before V48: the demo companies under their typed codes, seeded once. */
+	@BeforeEach
+	void seededBeforeRenumbering() throws Exception {
+		for (String[] company : DEMO) {
+			jdbc.update("""
+					INSERT INTO companies (company_code, company_name, company_type, status) VALUES (?, ?, ?, 'ACTIVE')
+					ON CONFLICT (company_code) DO NOTHING""", (Object[]) company);
+		}
+		seeder = new DevDataSeeder(companies, users, encoder, masterData);
+		start();
+	}
+
 	@Test
 	void theDevSeederRunsAgainOnADatabaseWhoseCompaniesWereRenumbered() throws Exception {
 		renumber();
-		long companies = count("companies");
-		long users = count("users");
+		long before = count("companies");
+		long people = count("users");
 
-		seeder.run(new DefaultApplicationArguments());
+		start();
 
-		assertThat(count("companies")).isEqualTo(companies);
-		assertThat(count("users")).isEqualTo(users);
+		assertThat(count("companies")).isEqualTo(before);
+		assertThat(count("users")).isEqualTo(people);
 	}
 
 	@Test
 	void anAdminHavingChangedADemoUsersEmailDoesNotStopTheStartEither() throws Exception {
 		renumber();
 		jdbc.update("UPDATE users SET email = 'moved@client.example' WHERE email = 'buyer@acme.dev'");
-		long companies = count("companies");
+		long before = count("companies");
 
-		seeder.run(new DefaultApplicationArguments());
+		start();
 
-		assertThat(count("companies")).isEqualTo(companies);
+		assertThat(count("companies")).isEqualTo(before);
 		// the demo login is put back, on the same company as before
 		assertThat(jdbc.queryForObject("""
 				SELECT c.company_name FROM users u JOIN companies c ON c.company_id = u.company_id
 				WHERE u.email = 'buyer@acme.dev'""", String.class)).isEqualTo("Acme Automotive");
 	}
 
+	private void start() throws Exception {
+		entityManager.flush();
+		entityManager.clear();
+		seeder.run(new DefaultApplicationArguments());
+		entityManager.flush();
+	}
+
 	/** What V48 does to the demo customers and suppliers of an existing dev database. */
 	private void renumber() {
 		jdbc.update("""
-				UPDATE companies SET company_code = CASE company_type WHEN 'CUSTOMER' THEN 'CUS-' ELSE 'SUP-' END
-				       || lpad(company_id::text, 5, '0')
-				WHERE company_type IN ('CUSTOMER', 'SUPPLIER')""");
+				UPDATE companies SET company_code = CASE company_type WHEN 'CUSTOMER' THEN 'CUS-9' ELSE 'SUP-9' END
+				       || lpad(company_id::text, 6, '0')
+				WHERE company_code IN ('ACME-AUTO', 'BHARAT-MOTORS', 'PRECISION-CAST', 'SHAKTI-FORGE')""");
 	}
 
 	private long count(String table) {

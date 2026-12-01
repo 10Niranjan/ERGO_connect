@@ -30,16 +30,16 @@ const PAYMENT_TERMS = [
 const SHIPMENT_MODES = [['ROAD-FTL', 'Road - full truck load'], ['ROAD-LTL', 'Road - part load'], ['AIR', 'Air freight'], ['SEA-FCL', 'Sea - full container'], ['SEA-LCL', 'Sea - consolidated'], ['RAIL', 'Rail'], ['COURIER', 'Express courier']]
 
 const PROFILES = {
-  1: { name: 'ERGO', addressLine1: 'Plot 24, Hinjewadi Phase 2', addressLine2: 'Rajiv Gandhi Infotech Park', city: 'Pune', state: 'Maharashtra', country: 'India', postalCode: '411057', taxId: '27AAECE1234F1Z5', website: 'https://www.ergo-connect.example', primaryContactName: 'Asha Admin', primaryContactEmail: 'admin@ergo.dev', primaryContactPhone: '+91 20 4100 2000' },
-  2: { name: 'Acme Automotive', addressLine1: 'Gat No. 412, Chakan MIDC', addressLine2: 'Phase 3', city: 'Pune', state: 'Maharashtra', country: 'India', postalCode: '410501', taxId: '27AABCA4455K1ZV', website: 'https://www.acme-auto.example', primaryContactName: 'Alice Iyer', primaryContactEmail: 'buyer@acme.dev', primaryContactPhone: '+91 21 3567 8800' },
-  3: { name: 'Bharat Motors', addressLine1: '17, Industrial Area Sector 4', addressLine2: 'Bawal', city: 'Rewari', state: 'Haryana', country: 'India', postalCode: '123501', taxId: '06AAACB7788M1Z2', website: 'https://www.bharat-motors.example', primaryContactName: 'Bala Nair', primaryContactEmail: 'buyer@bharat.dev', primaryContactPhone: '+91 1284 266 100' },
-  4: { name: 'Precision Castings', addressLine1: 'Survey 88, GIDC Estate', addressLine2: 'Metoda', city: 'Rajkot', state: 'Gujarat', country: 'India', postalCode: '360021', taxId: '24AAFCP3321R1ZK', website: 'https://www.precision-castings.example', primaryContactName: 'Prakash Shah', primaryContactEmail: 'sales@precision.dev', primaryContactPhone: '+91 281 278 4400' },
-  5: { name: 'Shakti Forgings', addressLine1: 'B-52, Focal Point Phase 8', addressLine2: 'Industrial Area', city: 'Ludhiana', state: 'Punjab', country: 'India', postalCode: '141010', taxId: '03AAHCS9012P1ZQ', website: 'https://www.shakti-forgings.example', primaryContactName: 'Sunil Patel', primaryContactEmail: 'sales@shakti.dev', primaryContactPhone: '+91 161 267 5500' },
+  1: { name: 'ERGO', businessType: 'SERVICE_PROVIDER', primaryContactJobTitle: 'Administrator', addressLine1: 'Plot 24, Hinjewadi Phase 2', addressLine2: 'Rajiv Gandhi Infotech Park', city: 'Pune', state: 'Maharashtra', country: 'India', postalCode: '411057', taxId: '27AAECE1234F1Z5', website: 'https://www.ergo-connect.example', primaryContactName: 'Asha Admin', primaryContactEmail: 'admin@ergo.dev', primaryContactPhone: '+91 20 4100 2000' },
+  2: { name: 'Acme Automotive', businessType: 'OEM', primaryContactJobTitle: 'Purchase Manager', addressLine1: 'Gat No. 412, Chakan MIDC', addressLine2: 'Phase 3', city: 'Pune', state: 'Maharashtra', country: 'India', postalCode: '410501', taxId: '27AABCA4455K1ZV', website: 'https://www.acme-auto.example', primaryContactName: 'Alice Iyer', primaryContactEmail: 'buyer@acme.dev', primaryContactPhone: '+91 21 3567 8800' },
+  3: { name: 'Bharat Motors', businessType: 'OEM', primaryContactJobTitle: 'Purchase Manager', addressLine1: '17, Industrial Area Sector 4', addressLine2: 'Bawal', city: 'Rewari', state: 'Haryana', country: 'India', postalCode: '123501', taxId: '06AAACB7788M1Z2', website: 'https://www.bharat-motors.example', primaryContactName: 'Bala Nair', primaryContactEmail: 'buyer@bharat.dev', primaryContactPhone: '+91 1284 266 100' },
+  4: { name: 'Precision Castings', businessType: 'MANUFACTURER', primaryContactJobTitle: 'Sales Manager', addressLine1: 'Survey 88, GIDC Estate', addressLine2: 'Metoda', city: 'Rajkot', state: 'Gujarat', country: 'India', postalCode: '360021', taxId: '24AAFCP3321R1ZK', website: 'https://www.precision-castings.example', primaryContactName: 'Prakash Shah', primaryContactEmail: 'sales@precision.dev', primaryContactPhone: '+91 281 278 4400' },
+  5: { name: 'Shakti Forgings', businessType: 'MANUFACTURER', primaryContactJobTitle: 'Sales Manager', addressLine1: 'B-52, Focal Point Phase 8', addressLine2: 'Industrial Area', city: 'Ludhiana', state: 'Punjab', country: 'India', postalCode: '141010', taxId: '03AAHCS9012P1ZQ', website: 'https://www.shakti-forgings.example', primaryContactName: 'Sunil Patel', primaryContactEmail: 'sales@shakti.dev', primaryContactPhone: '+91 161 267 5500' },
 }
 const NEW_COMPANIES = [
-  { code: 'SAHYADRI-MOTORS', type: 'CUSTOMER', approve: true, profile: { name: 'Sahyadri Motors', addressLine1: '3rd Floor, Auto Cluster Building', addressLine2: 'Pimpri', city: 'Pune', state: 'Maharashtra', country: 'India', postalCode: '411018', taxId: '27AACCS5566L1Z8', website: 'https://www.sahyadri-motors.example', primaryContactName: 'Meera Joshi', primaryContactEmail: 'buyer@sahyadri.dev', primaryContactPhone: '+91 20 2745 6600' } },
-  { code: 'DECCAN-MACHINING', type: 'SUPPLIER', approve: true, profile: { name: 'Deccan Machining', addressLine1: 'Plot 9, Bommasandra Industrial Area', addressLine2: 'Anekal Taluk', city: 'Bengaluru', state: 'Karnataka', country: 'India', postalCode: '560099', taxId: '29AAGCD7788H1ZP', website: 'https://www.deccan-machining.example', primaryContactName: 'Ramesh Rao', primaryContactEmail: 'sales@deccan.dev', primaryContactPhone: '+91 80 2783 9900' } },
-  { code: 'VINDHYA-TOOLS', type: 'SUPPLIER', approve: false, profile: { name: 'Vindhya Tools', addressLine1: 'Unit 14, Mandideep Industrial Area', addressLine2: 'Obedullaganj Road', city: 'Bhopal', state: 'Madhya Pradesh', country: 'India', postalCode: '462046', taxId: '23AAKCV1190B1ZS', website: 'https://www.vindhya-tools.example', primaryContactName: 'Anil Tiwari', primaryContactEmail: 'info@vindhya-tools.example', primaryContactPhone: '+91 755 267 1200' } },
+  { code: 'SAHYADRI-MOTORS', type: 'CUSTOMER', approve: true, profile: { name: 'Sahyadri Motors', businessType: 'OEM', primaryContactJobTitle: 'Sourcing Head', addressLine1: '3rd Floor, Auto Cluster Building', addressLine2: 'Pimpri', city: 'Pune', state: 'Maharashtra', country: 'India', postalCode: '411018', taxId: '27AACCS5566L1Z8', website: 'https://www.sahyadri-motors.example', primaryContactName: 'Meera Joshi', primaryContactEmail: 'buyer@sahyadri.dev', primaryContactPhone: '+91 20 2745 6600' } },
+  { code: 'DECCAN-MACHINING', type: 'SUPPLIER', approve: true, profile: { name: 'Deccan Machining', businessType: 'MANUFACTURER', primaryContactJobTitle: 'Sales Manager', addressLine1: 'Plot 9, Bommasandra Industrial Area', addressLine2: 'Anekal Taluk', city: 'Bengaluru', state: 'Karnataka', country: 'India', postalCode: '560099', taxId: '29AAGCD7788H1ZP', website: 'https://www.deccan-machining.example', primaryContactName: 'Ramesh Rao', primaryContactEmail: 'sales@deccan.dev', primaryContactPhone: '+91 80 2783 9900' } },
+  { code: 'VINDHYA-TOOLS', type: 'SUPPLIER', approve: false, profile: { name: 'Vindhya Tools', businessType: 'MANUFACTURER', primaryContactJobTitle: 'Proprietor', addressLine1: 'Unit 14, Mandideep Industrial Area', addressLine2: 'Obedullaganj Road', city: 'Bhopal', state: 'Madhya Pradesh', country: 'India', postalCode: '462046', taxId: '23AAKCV1190B1ZS', website: 'https://www.vindhya-tools.example', primaryContactName: 'Anil Tiwari', primaryContactEmail: 'info@vindhya-tools.example', primaryContactPhone: '+91 755 267 1200' } },
 ]
 const NEW_USERS = [
   { company: 'SAHYADRI-MOTORS', persona: 'sahyadriBuyer', firstName: 'Meera', lastName: 'Joshi', email: 'buyer@sahyadri.dev', mobile: '+91 98220 11201', roles: ['CUSTOMER_RFQ'] },
@@ -61,6 +61,15 @@ const MOBILES = {
   'sales@shakti.dev': '+91 98150 30009', 'ofp@ergo.dev': '+91 98900 10010', 'npd@ergo.dev': '+91 98900 10011', 'npd@acme.dev': '+91 98220 20012',
   'logistics@acme.dev': '+91 98220 20013', 'quality@acme.dev': '+91 98220 20014', 'account@acme.dev': '+91 98220 20015', 'tooling@precision.dev': '+91 98250 30016',
   'planner@precision.dev': '+91 98250 30017', 'qa@precision.dev': '+91 98250 30018', 'lead@precision.dev': '+91 98250 30019', 'management@acme.dev': '+91 98220 20020',
+}
+
+// Every contact role needs a responsible person before a company can be sent for approval; the demo names the main
+// contact for all five.
+const CONTACTS = { mainContactRoles: ['COMMERCIAL', 'QUALITY', 'ACCOUNTS', 'LOGISTICS', 'MANAGEMENT'], contacts: [] }
+
+async function nameContacts(label, who, id) {
+  const { version } = await get(who, `/companies/${id}/contacts`)
+  await attempt(`contacts ${label}`, who, 'PUT', `/companies/${id}/contacts`, { ...CONTACTS, version })
 }
 
 async function masterEntries(list) {
@@ -106,7 +115,9 @@ export async function run() {
   let companies = await get('admin', '/companies')
   for (const c of companies) {
     const profile = PROFILES[c.id]
-    if (profile) await attempt(`profile ${c.code}`, 'admin', 'PUT', `/companies/${c.id}`, profile)
+    if (!profile) continue
+    await attempt(`profile ${c.code}`, 'admin', 'PUT', `/companies/${c.id}`, profile)
+    if (c.type !== 'ERGO') await nameContacts(c.code, 'admin', c.id)
   }
   // New companies get automatic numbers (CUS-00001 / SUP-00001), so they are found again by name. Each starts as a
   // draft, is sent for approval and (when nc.approve) approved by ERGO Management, the only approver.
@@ -115,6 +126,7 @@ export async function run() {
     const actor = nc.approve ? 'admin' : 'rfq'
     const created = await attempt(`company ${nc.code}`, actor, 'POST', '/companies', { type: nc.type, profile: nc.profile })
     if (!created) continue
+    await nameContacts(nc.code, actor, created.id)
     // a supplier needs an audit report from ERGO Quality before it can be sent for approval (client question 14)
     if (nc.type === 'SUPPLIER') {
       const audit = { assessmentDate: monthsAgo(1), auditType: 'ON_SITE', auditor: 'Kiran Kumar (ERGO Quality)', recommendation: 'APPROVE',

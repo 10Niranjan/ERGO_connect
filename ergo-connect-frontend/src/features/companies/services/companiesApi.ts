@@ -30,6 +30,57 @@ export interface CompanyProfile {
   primaryContactPhone: string | null
   /** Prefix of this customer's RFQ numbers (IC in IC-2026-001); ERGO sets it, null = initials of the name. */
   rfqPrefix: string | null
+  shortName: string | null
+  businessType: BusinessType | null
+  yearEstablished: number | null
+  employeeCount: number | null
+  industries: string | null
+  primaryContactJobTitle: string | null
+}
+
+export type BusinessType = 'MANUFACTURER' | 'TRADER_DISTRIBUTOR' | 'OEM' | 'SERVICE_PROVIDER'
+
+export const BUSINESS_TYPE_LABELS: Record<BusinessType, string> = {
+  MANUFACTURER: 'Manufacturer',
+  TRADER_DISTRIBUTOR: 'Trader / distributor',
+  OEM: 'OEM',
+  SERVICE_PROVIDER: 'Service provider',
+}
+
+export type ContactRole = 'COMMERCIAL' | 'QUALITY' | 'ACCOUNTS' | 'LOGISTICS' | 'MANAGEMENT'
+
+/** The five roles the client listed, in their order; each names one responsible person. */
+export const CONTACT_ROLE_LABELS: Record<ContactRole, string> = {
+  COMMERCIAL: 'Commercial',
+  QUALITY: 'Quality',
+  ACCOUNTS: 'Accounts',
+  LOGISTICS: 'Logistics',
+  MANAGEMENT: 'Management',
+}
+
+export interface Contact {
+  id: number
+  name: string
+  jobTitle: string | null
+  email: string
+  phone: string | null
+  roles: ContactRole[]
+}
+
+export interface Contacts {
+  /** Sent back on save: a save made on an older state is refused. */
+  version: number
+  mainContactRoles: ContactRole[]
+  contacts: Contact[]
+  /** Whether the current user may change them now (the backend's own check). */
+  editable: boolean
+}
+
+export interface ContactsInput {
+  version: number
+  mainContactRoles: ContactRole[]
+  /** The whole list: a contact left out is removed; one without an id is new. */
+  contacts: (Omit<Contact, 'id'> & { id: number | null })[]
 }
 
 export interface Company {
@@ -80,6 +131,18 @@ const companiesApi = api.enhanceEndpoints({ addTagTypes: ['Company', 'User'] }).
       query: (filter) => ({ url: '/companies', params: filter ?? undefined }),
       providesTags: ['Company'],
     }),
+    company: build.query<Company, number>({
+      query: (id) => ({ url: `/companies/${id}` }),
+      providesTags: ['Company'],
+    }),
+    companyContacts: build.query<Contacts, number>({
+      query: (id) => ({ url: `/companies/${id}/contacts` }),
+      providesTags: ['Company'], // what may be edited follows the company's status
+    }),
+    saveCompanyContacts: build.mutation<Contacts, { id: number; contacts: ContactsInput }>({
+      query: ({ id, contacts }) => ({ url: `/companies/${id}/contacts`, method: 'PUT', body: contacts }),
+      invalidatesTags: ['Company'], // the "still needed" list follows the contact roles
+    }),
     // the company number (CUS-00001 / SUP-00001) is given by the backend
     createCompany: build.mutation<Company, { type: CompanyType; profile: CompanyProfile }>({
       query: (body) => ({ url: '/companies', method: 'POST', body }),
@@ -107,6 +170,9 @@ const companiesApi = api.enhanceEndpoints({ addTagTypes: ['Company', 'User'] }).
 
 export const {
   useCompaniesQuery,
+  useCompanyQuery,
+  useCompanyContactsQuery,
+  useSaveCompanyContactsMutation,
   useCreateCompanyMutation,
   useUpdateCompanyMutation,
   useReviewCompanyMutation,

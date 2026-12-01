@@ -66,6 +66,19 @@ class Company {
 
 	String primaryContactPhone;
 
+	String primaryContactJobTitle;
+
+	String shortName;
+
+	@Enumerated(EnumType.STRING)
+	CompanyDtos.BusinessType businessType;
+
+	Integer yearEstablished;
+
+	Integer employeeCount;
+
+	String industries;
+
 	/** Changed only through CompanyService's approval and activation actions (audited with their comment). */
 	@Enumerated(EnumType.STRING)
 	CompanyStatus status;

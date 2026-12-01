@@ -3,6 +3,7 @@ import {
   Button,
   Chip,
   LinearProgress,
+  Link,
   Paper,
   Stack,
   Tab,
@@ -16,6 +17,7 @@ import {
   Typography,
 } from '@mui/material'
 import { useState } from 'react'
+import { Link as RouterLink } from 'react-router'
 import { useAppSelector } from '../../../app/store'
 import { COMPANY_CREATORS } from '@/features/auth/utils/access'
 import { problemMessage } from '../../../shared/problem'
@@ -94,7 +96,11 @@ export function CompaniesPage() {
             {shown.map((company) => (
               <TableRow key={company.id} hover>
                 <TableCell>{company.code}</TableCell>
-                <TableCell>{company.profile.name}</TableCell>
+                <TableCell>
+                  <Link component={RouterLink} to={`/companies/${company.id}`}>
+                    {company.profile.name}
+                  </Link>
+                </TableCell>
                 <TableCell>{TYPE_LABELS[company.type]}</TableCell>
                 <TableCell>{company.profile.city ?? '—'}</TableCell>
                 <TableCell>{company.profile.primaryContactName ?? '—'}</TableCell>
