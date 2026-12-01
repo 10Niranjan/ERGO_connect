@@ -16,13 +16,17 @@ import com.ergo.connect.common.security.CompanyType;
 import com.ergo.connect.masterdata.access.CompanyContactDtos.ContactRole;
 
 /**
- * Which required items kept outside the company row a company lacks: contact roles, the Process, Quality and Compliance
- * items (client items 13 and 22-40, D2, D3) and a supplier's audit report (question 14). One query however many
+ * Which required items kept outside the company row a company lacks: contact roles, the Financial, Process, Quality and
+ * Compliance items (client items 13 and 20-40, D2, D3) and a supplier's audit report (question 14). One query however many
  * companies, because the company list shows them for every row. Apart from CompanyRegistrationService, which depends on
  * CompanyService, which asks this.
  */
 @Component
 class CompanyRegistrationGaps {
+
+	private static final String MAIN_CUSTOMERS = "main customers and their share of turnover";
+
+	private static final String INSURANCE = "product liability insurance (or none)";
 
 	private final JdbcTemplate jdbc;
 
@@ -44,6 +48,10 @@ class CompanyRegistrationGaps {
 				       EXISTS (SELECT 1 FROM company_machines m WHERE m.company_id = c.company_id)
 				         OR EXISTS (SELECT 1 FROM company_files f WHERE f.company_id = c.company_id AND f.kind = 'MACHINE_LIST'
 				                    AND f.removed_at IS NULL) AS machines,
+				       EXISTS (SELECT 1 FROM company_main_customers m WHERE m.company_id = c.company_id) AS customers,
+				       EXISTS (SELECT 1 FROM company_financials f WHERE f.company_id = c.company_id AND (NOT f.insured
+				               OR (f.insurer IS NOT NULL AND f.insurance_cover IS NOT NULL AND f.insurance_valid_until IS NOT NULL)))
+				         AS insurance,
 				       COALESCE(r.shifts_per_day IS NOT NULL AND r.spare_capacity IS NOT NULL AND r.part_size_range IS NOT NULL
 				                AND r.part_weight_range IS NOT NULL, false) AS capacity,
 				       COALESCE(r.no_subcontracting, false)
@@ -66,6 +74,8 @@ class CompanyRegistrationGaps {
 			}
 			add(gaps, unassigned.isEmpty(), "contact roles (" + CompanyContactService.names(unassigned) + ")");
 			if (supplier) {
+				add(gaps, rs.getBoolean("customers"), MAIN_CUSTOMERS);
+				add(gaps, rs.getBoolean("insurance"), INSURANCE);
 				add(gaps, rs.getBoolean("processes"), "processes");
 				add(gaps, rs.getBoolean("materials"), "materials");
 				add(gaps, rs.getBoolean("factories"), "factory addresses");
@@ -83,6 +93,18 @@ class CompanyRegistrationGaps {
 			all.put(rs.getLong("company_id"), gaps);
 		}, (Object) companies.stream().map(c -> c.id).toArray(Long[]::new));
 		return all;
+	}
+
+	/**
+	 * For somebody who may not see the financial information (confirmation C1): that something of it is still needed, so
+	 * they know whom to ask, not what.
+	 */
+	static List<String> withoutFinancialDetail(List<String> missing) {
+		return missing.stream()
+			.map(item -> item.equals(MAIN_CUSTOMERS) || item.equals(INSURANCE)
+					? "financial information (entered by who registered the company)" : item)
+			.distinct()
+			.toList();
 	}
 
 	private static void add(List<String> gaps, boolean filled, String item) {

@@ -101,7 +101,7 @@ class CompanyManagementTests {
 		long draft = create(asRfq, "SUPPLIER").andExpect(status().isCreated())
 			.andExpect(jsonPath("$.status").value("DRAFT"))
 			.andExpect(jsonPath("$.code").value(matchesPattern("SUP-\\d{5}")))
-			.andExpect(jsonPath("$.actions", containsInAnyOrder("EDIT", "SEND_FOR_APPROVAL", "VIEW_ASSESSMENTS")))
+			.andExpect(jsonPath("$.actions", containsInAnyOrder("EDIT", "SEND_FOR_APPROVAL", "VIEW_ASSESSMENTS", "VIEW_FINANCIAL")))
 			.andReturn()
 			.getResponse()
 			.getContentAsString()
@@ -178,7 +178,8 @@ class CompanyManagementTests {
 			.andExpect(jsonPath("$.missing", contains("business type", "country",
 					"registered address (street, city, state, postal code)", "registration or tax number",
 					"main contact (name, job title, email, phone)",
-					"contact roles (commercial, quality, accounts, logistics, management)", "processes", "materials", "factory addresses",
+					"contact roles (commercial, quality, accounts, logistics, management)",
+					"main customers and their share of turnover", "product liability insurance (or none)", "processes", "materials", "factory addresses",
 					"machines (a list or an uploaded file)", "capacity (shifts, spare capacity, part size, part weight)",
 					"subcontracted processes (or none)", "certificates (or none)", "PPAP capability (or none)",
 					"quality figures (or none)", "signed NDA", "audit report")));
@@ -245,7 +246,8 @@ class CompanyManagementTests {
 		mvc.perform(json(post("/api/companies/{id}/request-info", id), "{\"comment\": \"Which plant?\"}", asAdmin))
 			.andExpect(status().isForbidden());
 		mvc.perform(get("/api/companies/{id}", id).header(HttpHeaders.AUTHORIZATION, asManagement))
-			.andExpect(jsonPath("$.actions", containsInAnyOrder("APPROVE", "REJECT", "REQUEST_INFO", "VIEW_ASSESSMENTS")));
+			.andExpect(jsonPath("$.actions", containsInAnyOrder("APPROVE", "REJECT", "REQUEST_INFO", "VIEW_ASSESSMENTS",
+					"VIEW_FINANCIAL")));
 		mvc.perform(json(post("/api/companies/{id}/request-info", id),
 				"{\"comment\": \"Which plant makes the castings?\"}", asManagement))
 			.andExpect(status().isOk())
@@ -333,7 +335,7 @@ class CompanyManagementTests {
 			.getContentAsString(), "$.accessToken");
 
 		mvc.perform(get("/api/companies/{id}", id).header(HttpHeaders.AUTHORIZATION, asManagementToo))
-			.andExpect(jsonPath("$.actions", contains("VIEW_ASSESSMENTS")));
+			.andExpect(jsonPath("$.actions", contains("VIEW_ASSESSMENTS", "VIEW_FINANCIAL")));
 		mvc.perform(json(post("/api/companies/{id}/approve", id), "{}", asManagementToo))
 			.andExpect(status().isUnprocessableContent());
 	}
@@ -355,7 +357,7 @@ class CompanyManagementTests {
 			.getContentAsString(), "$.accessToken");
 
 		mvc.perform(get("/api/companies/{id}", id).header(HttpHeaders.AUTHORIZATION, asManagementToo))
-			.andExpect(jsonPath("$.actions", contains("VIEW_ASSESSMENTS")));
+			.andExpect(jsonPath("$.actions", contains("VIEW_ASSESSMENTS", "VIEW_FINANCIAL")));
 		for (String decision : new String[] { "approve", "reject", "request-info" }) {
 			mvc.perform(json(post("/api/companies/{id}/" + decision, id), "{\"comment\": \"mine\"}", asManagementToo))
 				.andExpect(status().isUnprocessableContent());
@@ -555,7 +557,7 @@ class CompanyManagementTests {
 		mvc.perform(json(post("/api/companies/{id}/request-info", id), "{\"comment\": \"no\"}", asManagement))
 			.andExpect(status().isConflict());
 		mvc.perform(get("/api/companies/{id}", id).header(HttpHeaders.AUTHORIZATION, asManagement))
-			.andExpect(jsonPath("$.actions", contains("VIEW_ASSESSMENTS")));
+			.andExpect(jsonPath("$.actions", contains("VIEW_ASSESSMENTS", "VIEW_FINANCIAL")));
 	}
 
 	@Test

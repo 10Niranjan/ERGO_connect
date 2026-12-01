@@ -95,6 +95,24 @@ async function register(label, who, company) {
   await add({ kind: 'NDA', signedOn: monthsAgo(2) }, 'signed-nda.pdf')
 }
 
+// Financial items (client items 14-21): entered by whoever registered the company, or by Management for one from before.
+async function financial(label, who, company) {
+  const { version, files } = await get(who, `/companies/${company.id}/financial`)
+  const inr = (await get(who, '/master-data/currencies/options')).find((o) => o.code === 'INR').id
+  const year = new Date().getFullYear()
+  const supplier = company.type === 'SUPPLIER'
+  await attempt(`financial ${label}`, who, 'PUT', `/companies/${company.id}/financial`, { version, details: {
+    turnover: [{ year: year - 2, amount: 82000000, currencyId: inr }, { year: year - 1, amount: 95000000, currencyId: inr }], paymentTermId: null,
+    creditLimit: supplier ? null : 5000000, creditCurrencyId: supplier ? null : inr, creditDays: supplier ? null : 45, businessModel: supplier ? null : 'BUY_AND_RESELL',
+    mainCustomers: supplier ? [{ name: 'Konkan Tractors', sharePercent: 35 }, { name: 'Malwa Pumps', sharePercent: 20 }] : [],
+    insured: supplier ? true : null, insurer: supplier ? 'New India Assurance' : null, insuranceCover: supplier ? 20000000 : null,
+    insuranceCurrencyId: supplier ? inr : null, insuranceValidUntil: supplier ? '2028-03-31' : null } })
+  if (files.length) return // a second run adds no second file
+  await upload(who, `/companies/${company.id}/financial/files`, { content: `%PDF-1.4
+% ${company.profile.name} financial statement
+`, name: 'financial-statement.pdf', type: 'application/pdf' }, { info: new Blob([JSON.stringify({ kind: 'FINANCIAL_STATEMENT' })], { type: 'application/json' }) })
+}
+
 async function masterEntries(list) {
   return new Set((await get('admin', `/master-data/${list}`)).map((e) => e.code))
 }
@@ -143,6 +161,7 @@ export async function run() {
     if (c.type === 'ERGO') continue
     await nameContacts(c.code, 'admin', c.id)
     await register(c.code, 'admin', { ...c, profile })
+    if (c.id <= 5) await financial(c.code, 'mgmt', { ...c, profile }) // the demo companies from before have no registrant
   }
   // New companies get automatic numbers (CUS-00001 / SUP-00001), so they are found again by name. Each starts as a
   // draft, is sent for approval and (when nc.approve) approved by ERGO Management, the only approver.
@@ -153,6 +172,7 @@ export async function run() {
     if (!created) continue
     await nameContacts(nc.code, actor, created.id)
     await register(nc.code, actor, created)
+    await financial(nc.code, actor, created)
     // a supplier needs an audit report from ERGO Quality before it can be sent for approval (client question 14)
     if (nc.type === 'SUPPLIER') {
       const audit = { assessmentDate: monthsAgo(1), auditType: 'ON_SITE', auditor: 'Kiran Kumar (ERGO Quality)', recommendation: 'APPROVE',

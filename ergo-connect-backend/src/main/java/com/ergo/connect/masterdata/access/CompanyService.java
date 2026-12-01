@@ -58,6 +58,9 @@ public class CompanyService {
 	private static final Set<Role> ASSESSMENT_VIEWERS = EnumSet.of(Role.ERGO_ADMIN, Role.ERGO_MANAGEMENT, Role.ERGO_RFQ,
 			Role.ERGO_KAM, Role.ERGO_QUALITY);
 
+	/** The roles that register companies (client questions 4-6). */
+	static final Set<Role> REGISTERING = EnumSet.of(Role.ERGO_ADMIN, Role.ERGO_RFQ, Role.ERGO_KAM);
+
 	/** A registration can be sent for approval from these. */
 	private static final Set<CompanyStatus> SENDABLE = EnumSet.of(DRAFT, INFO_REQUESTED, REJECTED);
 
@@ -151,6 +154,7 @@ public class CompanyService {
 		company.type = request.type();
 		company.status = DRAFT;
 		company.createdByUserId = me.userId();
+		company.registeredByUserId = me.userId();
 		apply(company, request.profile(), me);
 		companies.save(company);
 		fillRfqPrefix(company, me);
@@ -218,7 +222,7 @@ public class CompanyService {
 					"Only a draft, a company sent back for more information or a rejected one can be sent for approval, "
 							+ "by someone in ERGO who can edit it");
 		}
-		List<String> missing = missing(company);
+		List<String> missing = shown(missing(company), me, company);
 		if (!missing.isEmpty()) {
 			throw ApiException.unprocessable("Fill in before sending for approval: " + String.join(", ", missing));
 		}
@@ -270,7 +274,8 @@ public class CompanyService {
 			throw ApiException.conflict("Only companies pending approval can be reviewed");
 		}
 		if (!canReview(me, company)) {
-			throw ApiException.unprocessable("You cannot review a company you registered or sent for approval yourself");
+			throw ApiException.unprocessable(
+					"You cannot review a company you registered, sent for approval or entered financial information for yourself");
 		}
 		// the required list also at the approval door (decision D9): one pending from before a rule existed has gaps
 		List<String> missing = outcome == ACTIVE ? missing(company) : List.of();
@@ -311,11 +316,14 @@ public class CompanyService {
 
 	/**
 	 * What a company still lacks of the information the client requires (questions 14 and 15, follow-up items 1-13
-	 * and 22-40): enforced when it is sent for approval and again when it is approved. The financial items join with
-	 * their tab.
+	 * and 20-40): enforced when it is sent for approval and again when it is approved.
 	 */
 	private List<String> missing(Company c) {
 		return missing(c, registrationGaps.of(List.of(c)));
+	}
+
+	private static List<String> shown(List<String> missing, CurrentUser me, Company c) {
+		return canViewFinancial(me, c) ? missing : CompanyRegistrationGaps.withoutFinancialDetail(missing);
 	}
 
 	private static List<String> missing(Company c, Map<Long, List<String>> gaps) {
@@ -408,9 +416,25 @@ public class CompanyService {
 	 * Approve / reject / ask for more information: ERGO Management alone (client question 11), never by the person who
 	 * registered the company or sent it for approval (one user may hold both ERGO RFQ and ERGO Management).
 	 */
-	private static boolean canReview(CurrentUser me, Company company) {
+	private boolean canReview(CurrentUser me, Company company) {
 		return me.role() == Role.ERGO_MANAGEMENT && !Objects.equals(company.createdByUserId, me.userId())
-				&& !Objects.equals(company.submittedByUserId, me.userId());
+				&& !Objects.equals(company.submittedByUserId, me.userId())
+				&& !companies.enteredFinancial(company.id, me.userId());
+	}
+
+	/**
+	 * Financial information (confirmation C1): ERGO Management, and the person who registered the company while working
+	 * in a role that registers companies. Never in a "Login as" session: an ERGO Admin would see through it what C1 keeps
+	 * from them. Record scope is checked first.
+	 */
+	static boolean canViewFinancial(CurrentUser me, Company c) {
+		return canViewAssessments(me, c) && !me.impersonated() && (me.role() == Role.ERGO_MANAGEMENT
+				|| REGISTERING.contains(me.role()) && Objects.equals(c.registeredByUserId, me.userId()));
+	}
+
+	/** The edit right alone, without the lock of a pending company. */
+	boolean mayEdit(CurrentUser me, Company company) {
+		return canEdit(me, company);
 	}
 
 	/** Audit reports and assessments: ERGO-internal (question 9); ERGO Quality for suppliers only. Scope checked first. */
@@ -483,7 +507,7 @@ public class CompanyService {
 			actions.add(CompanyAction.SEND_FOR_APPROVAL);
 		}
 		// what is missing says something about the ERGO-internal tabs, so only who may see those is told
-		List<String> missing = canViewAssessments(me, c) ? missing(c, gaps) : List.of();
+		List<String> missing = canViewAssessments(me, c) ? shown(missing(c, gaps), me, c) : List.of();
 		if (c.status == PENDING_APPROVAL && canReview(me, c)) {
 			if (missing.isEmpty()) {
 				actions.add(CompanyAction.APPROVE);
@@ -496,6 +520,9 @@ public class CompanyService {
 		}
 		if (canViewAssessments(me, c)) {
 			actions.add(CompanyAction.VIEW_ASSESSMENTS);
+		}
+		if (canViewFinancial(me, c)) {
+			actions.add(CompanyAction.VIEW_FINANCIAL);
 		}
 		if (me.role() == Role.ERGO_ADMIN && c.type != CompanyType.ERGO) {
 			if (c.status == ACTIVE) {

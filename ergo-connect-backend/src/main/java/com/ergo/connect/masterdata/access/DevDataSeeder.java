@@ -102,14 +102,15 @@ class DevDataSeeder implements ApplicationRunner {
 
 	/**
 	 * A demo company seeded earlier: by its code or, once V48 has renumbered it, as its demo user's company, or by its
-	 * name if someone has since changed that user's email.
+	 * name if someone has since changed that user's email. By name only a company nobody registered in the application:
+	 * a real one that happens to be called the same must never get a demo login.
 	 */
 	private Company existing(String code, String demoUser, String name) {
 		return companies.findByCodeIgnoreCase(code)
 			.or(() -> users.findByEmail(demoUser).flatMap(user -> companies.findById(user.companyId)))
 			.or(() -> companies.findByNameContainingIgnoreCase(name)
 				.stream()
-				.filter(company -> company.name.equalsIgnoreCase(name))
+				.filter(company -> company.name.equalsIgnoreCase(name) && company.createdByUserId == null)
 				.findFirst())
 			.orElseThrow(() -> new IllegalStateException("Demo company " + code + " is not in this database"));
 	}

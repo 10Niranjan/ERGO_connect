@@ -2,7 +2,7 @@ package com.ergo.connect.masterdata.access;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Test helper: the Process, Quality and Compliance items a company needs before it can be sent for approval. */
+/** Test helper: the Financial, Process, Quality and Compliance items a company needs before it can be sent for approval. */
 final class RegistrationFixture {
 
 	private RegistrationFixture() {
@@ -15,6 +15,8 @@ final class RegistrationFixture {
 				INSERT INTO company_registration (company_id, shifts_per_day, spare_capacity, part_size_range, part_weight_range,
 				  no_subcontracting, no_certificates, no_ppap, no_quality_figures)
 				VALUES (?, 2, '20 %', '1-10 mm', '1-2 kg', true, true, true, true)""", company);
+		jdbc.update("INSERT INTO company_financials (company_id, insured) VALUES (?, false)", company);
+		jdbc.update("INSERT INTO company_main_customers (company_id, line_no, customer_name, share_percent) VALUES (?, 1, 'A', 10)", company);
 		jdbc.update("INSERT INTO company_processes (company_id, process_id, subcontracted) VALUES (?, ?, false)", company, process);
 		jdbc.update("INSERT INTO company_materials (company_id, material_id) VALUES (?, ?)", company, material);
 		jdbc.update("INSERT INTO company_factories (company_id, line_no, address, city, country) VALUES (?, 1, 'A', 'B', 'C')", company);
@@ -30,6 +32,7 @@ final class RegistrationFixture {
 				VALUES (?, 'NDA', DATE '2026-10-01', ?, ?)""", company, document, user);
 	}
 
+	/** Empties the Process, Quality and Compliance tabs. */
 	static void clear(JdbcTemplate jdbc, long company) {
 		for (String table : new String[] { "company_files", "company_machines", "company_factories", "company_coatings",
 				"company_materials", "company_processes", "company_registration" }) {

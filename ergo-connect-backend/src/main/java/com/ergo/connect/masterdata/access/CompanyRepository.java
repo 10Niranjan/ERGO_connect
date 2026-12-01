@@ -38,13 +38,23 @@ interface CompanyRepository extends Repository<Company, Long> {
 	/** Dashboard "Pending approvals" widget (ERGO Admin/Management only). */
 	long countByStatus(CompanyStatus status);
 
-	/** The pending companies this ERGO Management reviewer could actually act on: not registered or sent by them. */
-	@Query("""
-			select count(c) from Company c
-			where c.status = com.ergo.connect.masterdata.access.CompanyStatus.PENDING_APPROVAL
-			  and (c.createdByUserId is null or c.createdByUserId <> :userId)
-			  and (c.submittedByUserId is null or c.submittedByUserId <> :userId)""")
+	/**
+	 * The pending companies this ERGO Management reviewer could actually act on: not registered or sent by them, nor
+	 * their financial information entered by them.
+	 */
+	@Query(value = """
+			select count(*) from companies c
+			where c.status = 'PENDING_APPROVAL'
+			  and c.created_by_user_id is distinct from :userId
+			  and c.submitted_by_user_id is distinct from :userId
+			  and not exists (select 1 from company_financial_editors e
+			                  where e.company_id = c.company_id and e.user_id = :userId)""", nativeQuery = true)
 	long countReviewable(long userId);
+
+	/** Whether this user entered any of the company's financial information (then they do not decide on it). */
+	@Query(value = "select exists (select 1 from company_financial_editors where company_id = :companyId and user_id = :userId)",
+			nativeQuery = true)
+	boolean enteredFinancial(long companyId, long userId);
 
 	/** Automatic company numbers (client question 27). */
 	@Query(value = "select nextval('company_customer_number_seq')", nativeQuery = true)

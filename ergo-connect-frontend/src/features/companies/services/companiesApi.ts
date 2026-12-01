@@ -14,6 +14,7 @@ export type CompanyAction =
   | 'DEACTIVATE'
   | 'ADD_USER'
   | 'VIEW_ASSESSMENTS'
+  | 'VIEW_FINANCIAL'
 
 export interface CompanyProfile {
   name: string

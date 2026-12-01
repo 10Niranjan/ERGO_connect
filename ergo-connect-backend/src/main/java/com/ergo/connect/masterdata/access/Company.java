@@ -96,6 +96,10 @@ class Company {
 	@Column(updatable = false)
 	Long createdByUserId;
 
+	/** Who registered it: with Management, the only one who sees its financial information (C1). Null = from before. */
+	@Column(updatable = false)
+	Long registeredByUserId;
+
 	@CreationTimestamp
 	@Column(updatable = false)
 	Instant createdAt;

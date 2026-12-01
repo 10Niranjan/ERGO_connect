@@ -92,6 +92,22 @@ class DevDataSeederAfterRenumberingTest {
 				WHERE u.email = 'buyer@acme.dev'""", String.class)).isEqualTo("Acme Automotive");
 	}
 
+	@Test
+	void aRealCompanyOfTheSameNameNeverGetsADemoLogin() throws Exception {
+		renumber();
+		jdbc.update("UPDATE users SET email = 'moved@client.example' WHERE email = 'buyer@acme.dev'");
+		// registered through the application, so it has a creator; first in any name search
+		long creator = jdbc.queryForObject("SELECT user_id FROM users WHERE email = 'admin@ergo.dev'", Long.class);
+		jdbc.update("UPDATE companies SET company_name = 'Was Acme' WHERE company_name = 'Acme Automotive'");
+		long real = jdbc.queryForObject("""
+				INSERT INTO companies (company_code, company_name, company_type, status, created_by_user_id)
+				VALUES ('CUS-77777', 'Acme Automotive', 'CUSTOMER', 'ACTIVE', ?) RETURNING company_id""", Long.class, creator);
+
+		org.assertj.core.api.Assertions.assertThatThrownBy(this::start).hasMessageContaining("ACME-AUTO");
+
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE company_id = ?", Long.class, real)).isZero();
+	}
+
 	private void start() throws Exception {
 		entityManager.flush();
 		entityManager.clear();
