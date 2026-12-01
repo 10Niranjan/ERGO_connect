@@ -14,6 +14,5 @@ interface CompanyAssessmentRepository extends Repository<CompanyAssessment, Long
 
 	Optional<CompanyAssessment> findByIdAndCompanyId(long id, long companyId);
 
-	boolean existsByCompanyIdAndKind(long companyId, CompanyAssessmentDtos.AssessmentKind kind);
 
 }

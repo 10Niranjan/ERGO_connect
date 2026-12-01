@@ -150,6 +150,7 @@ class CompanyManagementTests {
 	void aCustomerCannotBeSentWithoutAnRfqPrefixAndAnErgoSaveFillsOrKeepsIt() throws Exception {
 		long id = idOf(create(asRfq, "CUSTOMER"));
 		Contacts.allToMain(mvc, asRfq, id);
+		RegistrationFixture.fill(jdbc, id);
 		jdbc.update("UPDATE companies SET rfq_prefix = NULL WHERE company_id = ?", id); // a draft from before this rule
 		mvc.perform(get("/api/companies/{id}", id).header(HttpHeaders.AUTHORIZATION, asRfq))
 			.andExpect(jsonPath("$.missing", contains("RFQ prefix")));
@@ -177,7 +178,10 @@ class CompanyManagementTests {
 			.andExpect(jsonPath("$.missing", contains("business type", "country",
 					"registered address (street, city, state, postal code)", "registration or tax number",
 					"main contact (name, job title, email, phone)",
-					"contact roles (commercial, quality, accounts, logistics, management)", "audit report")));
+					"contact roles (commercial, quality, accounts, logistics, management)", "processes", "materials", "factory addresses",
+					"machines (a list or an uploaded file)", "capacity (shifts, spare capacity, part size, part weight)",
+					"subcontracted processes (or none)", "certificates (or none)", "PPAP capability (or none)",
+					"quality figures (or none)", "signed NDA", "audit report")));
 		mvc.perform(post("/api/companies/{id}/send-for-approval", id).header(HttpHeaders.AUTHORIZATION, asRfq))
 			.andExpect(status().isUnprocessableContent())
 			.andExpect(jsonPath("$.detail").value(containsString("registration or tax number")));
@@ -185,6 +189,7 @@ class CompanyManagementTests {
 		mvc.perform(json(put("/api/companies/{id}", id), FULL_PROFILE.formatted("Bare supplier"), asRfq))
 			.andExpect(status().isOk());
 		Contacts.allToMain(mvc, asRfq, id);
+		RegistrationFixture.fill(jdbc, id);
 		mvc.perform(get("/api/companies/{id}", id).header(HttpHeaders.AUTHORIZATION, asRfq))
 			.andExpect(jsonPath("$.missing", contains("audit report")));
 		// a supplier is not sent without its audit report (client question 14)
@@ -213,6 +218,7 @@ class CompanyManagementTests {
 		long otherCustomer = idOf(create(asRfq, "CUSTOMER"));
 		for (long company : new long[] { supplier, kamCustomer, otherCustomer }) {
 			Contacts.allToMain(mvc, asRfq, company);
+			RegistrationFixture.fill(jdbc, company);
 		}
 
 		for (String token : new String[] { asManagement, accounts.bearer(accounts.user(ergo, Role.ERGO_QUALITY)),
@@ -336,6 +342,7 @@ class CompanyManagementTests {
 	void whoeverSentTheCompanyForApprovalCannotReviewItEither() throws Exception {
 		long id = idOf(create(asRfq, "SUPPLIER")); // registered by someone else
 		Contacts.allToMain(mvc, asRfq, id);
+		RegistrationFixture.fill(jdbc, id);
 		Audits.supplierAudit(mvc, asQuality(), id);
 		User both = accounts.user(ergo, Role.ERGO_RFQ, Role.ERGO_MANAGEMENT);
 		MvcResult login = accounts.login(both);
@@ -743,6 +750,7 @@ class CompanyManagementTests {
 	private long pending(String token, String type) throws Exception {
 		long id = idOf(create(token, type));
 		Contacts.allToMain(mvc, token, id);
+		RegistrationFixture.fill(jdbc, id);
 		if (type.equals("SUPPLIER")) {
 			Audits.supplierAudit(mvc, asQuality(), id);
 		}

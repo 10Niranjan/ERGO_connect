@@ -297,6 +297,7 @@ class CompanyAssessmentTests {
 				INSERT INTO company_contact_roles (company_id, contact_role)
 				SELECT ?, role FROM unnest(ARRAY['COMMERCIAL', 'QUALITY', 'ACCOUNTS', 'LOGISTICS', 'MANAGEMENT']) AS role""",
 				legacy.id);
+		RegistrationFixture.fill(jdbc, legacy.id);
 		mvc.perform(json(post("/api/companies/{id}/approve", legacy.id), "{}", asManagement)).andExpect(status().isOk());
 	}
 
@@ -323,6 +324,7 @@ class CompanyAssessmentTests {
 		long id = idOf(mvc.perform(json(post("/api/companies"), body, asRfq)).andExpect(status().isCreated()).andReturn()
 			.getResponse().getContentAsString());
 		Contacts.allToMain(mvc, asRfq, id);
+		RegistrationFixture.fill(jdbc, id);
 		return id;
 	}
 

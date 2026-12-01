@@ -23,7 +23,8 @@ public enum MasterList {
 	PAYMENT_TERMS("payment_terms", "payment_term", "PaymentTerm", "Payment terms",
 			Field.text("description", "description", "Description", 500)),
 	INCOTERMS("incoterms", "incoterm", "Incoterm", "Incoterms"),
-	SHIPMENT_MODES("shipment_modes", "shipment_mode", "ShipmentMode", "Shipment modes");
+	SHIPMENT_MODES("shipment_modes", "shipment_mode", "ShipmentMode", "Shipment modes"),
+	CERTIFICATE_TYPES("certificate_types", "certificate_type", "CertificateType", "Certificate types");
 
 	/** An extra column. Choice fields are required; text fields are optional. */
 	public record Field(String key, String column, String label, int maxLength, List<String> choices) {

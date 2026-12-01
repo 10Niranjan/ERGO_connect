@@ -636,9 +636,11 @@ class CompanyContactsTests {
 	}
 
 	private long create(String type, String profile) throws Exception {
-		return JsonPath.<Number>read(send(post("/api/companies"),
+		long id = JsonPath.<Number>read(send(post("/api/companies"),
 				"{\"type\": \"%s\", \"profile\": %s}".formatted(type, profile), asRfq)
 			.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id").longValue();
+		RegistrationFixture.fill(jdbc, id);
+		return id;
 	}
 
 	private ResultActions update(long company, String profile, String token) throws Exception {

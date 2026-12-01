@@ -26,4 +26,13 @@ public final class Blank {
 		return is(text) ? null : text;
 	}
 
+	/** Like {@link #clean} for a text of several lines: its line breaks and tabs stay. */
+	public static String cleanLines(String value) {
+		if (value == null) {
+			return null;
+		}
+		String text = value.replace("\r\n", "\n").replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "").strip();
+		return is(text) ? null : text;
+	}
+
 }

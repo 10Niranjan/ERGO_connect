@@ -149,6 +149,7 @@ class AccountManagementTests {
 			.getResponse()
 			.getContentAsString(), "$.id").longValue();
 		Contacts.allToMain(mvc, asRfq, pending);
+		RegistrationFixture.fill(jdbc, pending);
 		Audits.supplierAudit(mvc, accounts.bearer(accounts.user(ergo, Role.ERGO_QUALITY)), pending);
 		mvc.perform(post("/api/companies/{id}/send-for-approval", pending).header(HttpHeaders.AUTHORIZATION, asRfq))
 			.andExpect(status().isOk());

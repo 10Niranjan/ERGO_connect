@@ -28,7 +28,6 @@ import com.ergo.connect.masterdata.access.CompanyContactDtos.ContactsRequest;
 import com.ergo.connect.masterdata.access.CompanyContactDtos.ContactsView;
 
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.LockModeType;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -142,9 +141,7 @@ public class CompanyContactService {
 		if (!after.equals(before)) {
 			// the readable history of who was responsible (SRS §15): the row events alone name only ids
 			audit.record(Company.class, companyId, "CONTACTS_UPDATED", "contacts", before, after);
-			// a send for approval, a decision or a save made on the old state must not pass over this change; the version
-			// moves now, so the response already carries the new one
-			entityManager.lock(company, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
+			companies.touch(company);
 		}
 		entityManager.flush();
 		return view(me, company);

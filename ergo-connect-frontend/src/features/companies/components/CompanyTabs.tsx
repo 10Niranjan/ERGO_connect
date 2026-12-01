@@ -19,17 +19,27 @@ import { Facts } from '@/components/ui/Facts'
 import { problemMessage } from '@/utils/problem'
 import { BUSINESS_TYPE_LABELS, CONTACT_ROLE_LABELS, useCompanyContactsQuery, type Company, type ContactRole } from '../companiesApi'
 import { ContactsDialog } from './ContactsDialog'
+import { RegistrationTabs, type RegistrationTab } from './RegistrationTabs'
 
-/** The registration tabs of one company. Process, quality, compliance and financial tabs join these. */
+type TabKey = 'general' | 'contacts' | RegistrationTab
+
+/** The registration tabs of one company. The financial tab joins these. */
 export function CompanyTabs({ company }: { company: Company }) {
-  const [tab, setTab] = useState<'general' | 'contacts'>('general')
+  const [tab, setTab] = useState<TabKey>('general')
+  // Process, quality and compliance are ERGO-internal, for exactly those the server shows the audit reports to
+  const internal = company.actions.includes('VIEW_ASSESSMENTS')
   return (
     <Stack spacing={2}>
-      <Tabs value={tab} onChange={(_event, value: 'general' | 'contacts') => setTab(value)}>
+      <Tabs value={tab} onChange={(_event, value: TabKey) => setTab(value)} variant="scrollable" scrollButtons="auto">
         <Tab value="general" label="General" />
         <Tab value="contacts" label="Contacts" />
+        {internal && <Tab value="process" label="Process" />}
+        {internal && <Tab value="quality" label="Quality" />}
+        {internal && <Tab value="compliance" label="Compliance" />}
       </Tabs>
-      {tab === 'general' ? <General company={company} /> : <ContactsTab company={company} />}
+      {tab === 'general' && <General company={company} />}
+      {tab === 'contacts' && <ContactsTab company={company} />}
+      {internal && (tab === 'process' || tab === 'quality' || tab === 'compliance') && <RegistrationTabs company={company} tab={tab} />}
     </Stack>
   )
 }

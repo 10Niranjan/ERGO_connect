@@ -29,13 +29,15 @@ import com.ergo.connect.common.security.CompanyType;
 import com.ergo.connect.common.security.CurrentUser;
 import com.ergo.connect.common.security.Role;
 import com.ergo.connect.common.validation.Blank;
-import com.ergo.connect.masterdata.access.CompanyContactDtos.ContactRole;
 import com.ergo.connect.masterdata.access.CompanyDtos.CompanyAction;
 import com.ergo.connect.masterdata.access.CompanyDtos.CompanyProfile;
 import com.ergo.connect.masterdata.access.CompanyDtos.CompanyRequest;
 import com.ergo.connect.masterdata.access.CompanyDtos.CompanyResponse;
 import com.ergo.connect.masterdata.access.CompanyDtos.CompanyView;
 import com.ergo.connect.masterdata.access.CompanyDtos.ErgoCompanyResponse;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 
 /**
  * Customer and supplier management (SRS §10.2, §10.3) with the client's registration decisions (ARCHITECTURE.md §8,
@@ -67,18 +69,18 @@ public class CompanyService {
 
 	private final Notifier notifier;
 
-	private final CompanyAssessmentRepository assessments;
+	private final CompanyRegistrationGaps registrationGaps;
 
-	private final CompanyContactRoleRepository contactRoles;
+	private final EntityManager entityManager;
 
 	CompanyService(CompanyRepository companies, UserRepository users, AuditLogService audit, Notifier notifier,
-			CompanyAssessmentRepository assessments, CompanyContactRoleRepository contactRoles) {
+			CompanyRegistrationGaps registrationGaps, EntityManager entityManager) {
 		this.companies = companies;
 		this.users = users;
 		this.audit = audit;
 		this.notifier = notifier;
-		this.assessments = assessments;
-		this.contactRoles = contactRoles;
+		this.registrationGaps = registrationGaps;
+		this.entityManager = entityManager;
 	}
 
 	/**
@@ -106,11 +108,12 @@ public class CompanyService {
 			case ERGO_NPD, ERGO_OFP -> List.of();
 			default -> companies.findById(me.companyId()).stream().toList(); // customers and suppliers: their own
 		};
-		return visible.stream()
+		List<Company> shown = visible.stream()
 			.filter(company -> type == null || company.type == type)
 			.filter(company -> status == null || company.status == status)
-			.map(company -> toView(company, me))
 			.toList();
+		Map<Long, List<String>> gaps = me.companyType() == CompanyType.ERGO ? registrationGaps.of(shown) : Map.of();
+		return shown.stream().map(company -> toView(company, me, gaps)).toList();
 	}
 
 	@Transactional(readOnly = true)
@@ -189,6 +192,14 @@ public class CompanyService {
 		if (company.status == PENDING_APPROVAL) {
 			throw ApiException.conflict("The company is waiting for ERGO Management's decision and cannot be changed now");
 		}
+	}
+
+	/**
+	 * Something kept beside the company row changed (contacts, registration): moves its version now, so a send for
+	 * approval, a decision or a save made on the old state cannot pass over it, and the response carries the new one.
+	 */
+	void touch(Company company) {
+		entityManager.lock(company, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
 	}
 
 	boolean editableNow(CurrentUser me, Company company) {
@@ -299,11 +310,15 @@ public class CompanyService {
 	}
 
 	/**
-	 * What a company still lacks of the information the client requires (questions 14 and 15, follow-up items 1-13):
-	 * enforced when it is sent for approval and again when it is approved. Financial, process, quality and compliance
-	 * items join with their tabs.
+	 * What a company still lacks of the information the client requires (questions 14 and 15, follow-up items 1-13
+	 * and 22-40): enforced when it is sent for approval and again when it is approved. The financial items join with
+	 * their tab.
 	 */
-	List<String> missing(Company c) {
+	private List<String> missing(Company c) {
+		return missing(c, registrationGaps.of(List.of(c)));
+	}
+
+	private static List<String> missing(Company c, Map<Long, List<String>> gaps) {
 		List<String> missing = new ArrayList<>();
 		if (c.businessType == null) {
 			missing.add("business type");
@@ -324,16 +339,7 @@ public class CompanyService {
 				|| blank(c.primaryContactPhone)) {
 			missing.add("main contact (name, job title, email, phone)");
 		}
-		// ponytail: a query or two per company row in a list; batch them if the company list ever grows large
-		Set<ContactRole> unassigned = EnumSet.allOf(ContactRole.class);
-		contactRoles.findByCompanyId(c.id).forEach(assigned -> unassigned.remove(assigned.role));
-		if (!unassigned.isEmpty()) {
-			missing.add("contact roles (" + CompanyContactService.names(unassigned) + ")");
-		}
-		if (c.type == CompanyType.SUPPLIER && !assessments.existsByCompanyIdAndKind(c.id,
-				CompanyAssessmentDtos.AssessmentKind.SUPPLIER_AUDIT)) {
-			missing.add("audit report");
-		}
+		missing.addAll(Objects.requireNonNull(gaps.get(c.id), "no gaps read for the company")); // never reads as complete
 		return missing;
 	}
 
@@ -465,6 +471,10 @@ public class CompanyService {
 
 	/** The audience decides the shape (CLAUDE.md: separate DTOs per audience, chosen by company type, not by role). */
 	private CompanyView toView(Company c, CurrentUser me) {
+		return toView(c, me, me.companyType() == CompanyType.ERGO ? registrationGaps.of(List.of(c)) : Map.of());
+	}
+
+	private CompanyView toView(Company c, CurrentUser me, Map<Long, List<String>> gaps) {
 		Set<CompanyAction> actions = EnumSet.noneOf(CompanyAction.class);
 		if (canEdit(me, c) && c.status != PENDING_APPROVAL) {
 			actions.add(CompanyAction.EDIT);
@@ -472,7 +482,8 @@ public class CompanyService {
 		if (SENDABLE.contains(c.status) && canSend(me, c)) {
 			actions.add(CompanyAction.SEND_FOR_APPROVAL);
 		}
-		List<String> missing = me.companyType() == CompanyType.ERGO && c.type != CompanyType.ERGO ? missing(c) : List.of();
+		// what is missing says something about the ERGO-internal tabs, so only who may see those is told
+		List<String> missing = canViewAssessments(me, c) ? missing(c, gaps) : List.of();
 		if (c.status == PENDING_APPROVAL && canReview(me, c)) {
 			if (missing.isEmpty()) {
 				actions.add(CompanyAction.APPROVE);

@@ -72,6 +72,29 @@ async function nameContacts(label, who, id) {
   await attempt(`contacts ${label}`, who, 'PUT', `/companies/${id}/contacts`, { ...CONTACTS, version })
 }
 
+// Process, Quality and Compliance items (client items 22-40): what a company needs before it can be sent for approval.
+async function register(label, who, company) {
+  const { version, details, files } = await get(who, `/companies/${company.id}/registration`)
+  const processes = (await get(who, '/master-data/processes/options')).map((o) => o.id)
+  const materials = (await get(who, '/master-data/materials/options')).map((o) => o.id)
+  const supplier = company.type === 'SUPPLIER'
+  await attempt(`registration ${label}`, who, 'PUT', `/companies/${company.id}/registration`, { version, details: { ...details,
+    ...(supplier ? { processIds: processes.slice(0, 3), noSubcontracting: true, materialIds: materials.slice(0, 2),
+      factories: [{ name: 'Plant 1', address: company.profile.addressLine1, city: company.profile.city, country: company.profile.country }],
+      machines: [{ machine: 'VMC', make: 'BFW', capacity: '800 x 500 mm', quantity: 4 }, { machine: 'CNC lathe', make: 'Ace', capacity: 'dia 250 mm', quantity: 6 }],
+      shiftsPerDay: 2, spareCapacity: '25 %', partSizeRange: '10 - 400 mm', partWeightRange: '0.1 - 20 kg',
+      inspectionEquipment: 'CMM, profile projector, hardness tester', ppapLevels: [1, 2, 3], rejectionPpm: 180, onTimePercent: 96.5 }
+      : { productsBought: 'Forged and machined brackets, housings and shafts', yearlyVolume: '200 000 pieces' }),
+    noCertificates: false, msme: supplier, msmeNumber: supplier ? 'UDYAM-MH-00-0000001' : null } })
+  if (files.length) return // a second run adds no second set
+  const add = (info, name) => upload(who, `/companies/${company.id}/registration/files`, { content: `%PDF-1.4
+% ${company.profile.name} ${name}
+`, name, type: 'application/pdf' }, { info: new Blob([JSON.stringify(info)], { type: 'application/json' }) })
+  const iso = (await get(who, '/master-data/certificate-types/options')).find((o) => o.code === 'ISO9001').id
+  await add({ kind: 'CERTIFICATE', certificateTypeId: iso, certificateNo: `QMS-${company.id}`, issuedBy: 'TUV', validUntil: '2028-03-31' }, 'iso-9001.pdf')
+  await add({ kind: 'NDA', signedOn: monthsAgo(2) }, 'signed-nda.pdf')
+}
+
 async function masterEntries(list) {
   return new Set((await get('admin', `/master-data/${list}`)).map((e) => e.code))
 }
@@ -117,7 +140,9 @@ export async function run() {
     const profile = PROFILES[c.id]
     if (!profile) continue
     await attempt(`profile ${c.code}`, 'admin', 'PUT', `/companies/${c.id}`, profile)
-    if (c.type !== 'ERGO') await nameContacts(c.code, 'admin', c.id)
+    if (c.type === 'ERGO') continue
+    await nameContacts(c.code, 'admin', c.id)
+    await register(c.code, 'admin', { ...c, profile })
   }
   // New companies get automatic numbers (CUS-00001 / SUP-00001), so they are found again by name. Each starts as a
   // draft, is sent for approval and (when nc.approve) approved by ERGO Management, the only approver.
@@ -127,6 +152,7 @@ export async function run() {
     const created = await attempt(`company ${nc.code}`, actor, 'POST', '/companies', { type: nc.type, profile: nc.profile })
     if (!created) continue
     await nameContacts(nc.code, actor, created.id)
+    await register(nc.code, actor, created)
     // a supplier needs an audit report from ERGO Quality before it can be sent for approval (client question 14)
     if (nc.type === 'SUPPLIER') {
       const audit = { assessmentDate: monthsAgo(1), auditType: 'ON_SITE', auditor: 'Kiran Kumar (ERGO Quality)', recommendation: 'APPROVE',
