@@ -128,10 +128,15 @@ export async function run() {
     if (sent && nc.approve) await attempt(`approve ${nc.code}`, 'mgmt', 'POST', `/companies/${created.id}/approve`, { comment: 'Vendor audit completed, approved.' })
   }
   companies = await get('admin', '/companies')
-  const cid = Object.fromEntries(companies.map((c) => [c.code, c.id]))
-  for (const nc of NEW_COMPANIES) {
-    const found = companies.find((c) => c.profile.name === nc.profile.name)
-    if (found) cid[nc.code] = found.id
+  // The script's own keys, resolved by name: company codes are numbers (CUS-00001 / SUP-00001) on any database V48
+  // has renumbered.
+  const KEYS = [['ERGO', 'ERGO'], ['ACME-AUTO', 'Acme Automotive'], ['BHARAT-MOTORS', 'Bharat Motors'],
+    ['PRECISION-CAST', 'Precision Castings'], ['SHAKTI-FORGE', 'Shakti Forgings'],
+    ...NEW_COMPANIES.map((nc) => [nc.code, nc.profile.name])]
+  const cid = {}
+  for (const [key, name] of KEYS) {
+    const found = companies.find((c) => c.profile.name === name)
+    if (found) cid[key] = found.id
   }
   log(`  companies: ${companies.length} (${companies.filter((c) => c.status === 'PENDING_APPROVAL').length} pending approval)`)
 

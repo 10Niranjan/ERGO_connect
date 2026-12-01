@@ -132,6 +132,43 @@ class CompanyManagementTests {
 	}
 
 	@Test
+	void aNewCustomerGetsAnRfqPrefixFromItsName() throws Exception {
+		// client item 11: required, and "RFQ number should get generated automatically" (decision D4)
+		create(asRfq, "{\"type\": \"CUSTOMER\", \"profile\": {\"name\": \"Quartz Xylem Works\"}}", "QXW");
+		create(asRfq, "{\"type\": \"CUSTOMER\", \"profile\": {\"name\": \"Quartz Xylem Works\"}}", "QXW2"); // never shared
+		create(asAdmin, "{\"type\": \"CUSTOMER\", \"profile\": {\"name\": \"Quartz Xylem Works\", \"rfqPrefix\": \"MYPX\"}}",
+				"MYPX"); // a typed one is kept
+		create(accounts.bearer(accounts.user(ergo, Role.ERGO_KAM)),
+				"{\"type\": \"CUSTOMER\", \"profile\": {\"name\": \"Kestrel Vane Motors\"}}", "KVM");
+		mvc.perform(json(post("/api/companies"),
+				"{\"type\": \"SUPPLIER\", \"profile\": {\"name\": \"Quartz Xylem Castings\"}}", asRfq))
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.profile.rfqPrefix").doesNotExist()); // suppliers have none
+	}
+
+	@Test
+	void aCustomerCannotBeSentWithoutAnRfqPrefixAndAnErgoSaveFillsOrKeepsIt() throws Exception {
+		long id = idOf(create(asRfq, "CUSTOMER"));
+		jdbc.update("UPDATE companies SET rfq_prefix = NULL WHERE company_id = ?", id); // a draft from before this rule
+		mvc.perform(get("/api/companies/{id}", id).header(HttpHeaders.AUTHORIZATION, asRfq))
+			.andExpect(jsonPath("$.missing", contains("RFQ prefix")));
+		mvc.perform(post("/api/companies/{id}/send-for-approval", id).header(HttpHeaders.AUTHORIZATION, asRfq))
+			.andExpect(status().isUnprocessableContent())
+			.andExpect(jsonPath("$.detail").value(containsString("RFQ prefix")));
+
+		// saving it with the field left empty fills it from the name
+		mvc.perform(json(put("/api/companies/{id}", id), FULL_PROFILE.formatted("Umbra Falcon Gears"), asRfq))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.profile.rfqPrefix").value("UFG"))
+			.andExpect(jsonPath("$.missing", empty()));
+		// a later save with the field empty, under another name, does not change or erase it
+		mvc.perform(json(put("/api/companies/{id}", id), FULL_PROFILE.formatted("Renamed Entirely"), asRfq))
+			.andExpect(jsonPath("$.profile.rfqPrefix").value("UFG"));
+		mvc.perform(post("/api/companies/{id}/send-for-approval", id).header(HttpHeaders.AUTHORIZATION, asRfq))
+			.andExpect(status().isOk());
+	}
+
+	@Test
 	void sendingForApprovalNeedsTheMinimumInformation() throws Exception {
 		long id = idOf(mvc.perform(json(post("/api/companies"), """
 				{"type": "SUPPLIER", "profile": {"name": "Bare supplier"}}""", asRfq)));
@@ -676,6 +713,13 @@ class CompanyManagementTests {
 	private static final String FULL_PROFILE = """
 			{"name": "%s", "addressLine1": "Plot 4, MIDC", "city": "Pune", "country": "India", "taxId": "29ABCDE1234F1Z5",
 			 "primaryContactName": "Asha Rao", "primaryContactEmail": "asha@example.dev"}""";
+
+	/** Creates from a raw body and checks the RFQ prefix the new company came back with. */
+	private void create(String token, String body, String expectedPrefix) throws Exception {
+		mvc.perform(json(post("/api/companies"), body, token))
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.profile.rfqPrefix").value(expectedPrefix));
+	}
 
 	private ResultActions create(String token, String type) throws Exception {
 		int n = SEQ.incrementAndGet();

@@ -117,7 +117,9 @@ export function CompanyDialog({ company, types = ['CUSTOMER', 'SUPPLIER'], onClo
               name="rfqPrefix"
               label="RFQ prefix"
               defaultValue={company?.profile.rfqPrefix ?? ''}
-              helperText="2-6 letters or digits; RFQ numbers read IC-2026-001. Empty = initials of the name."
+              helperText={`2-6 letters or digits; RFQ numbers read IC-2026-001. ${
+                company?.profile.rfqPrefix ? 'Left empty, the current one is kept.' : 'Left empty, it is filled from the name.'
+              }`}
               slotProps={{ htmlInput: { maxLength: 6, pattern: '[A-Za-z0-9]{2,6}', style: { textTransform: 'uppercase' } } }}
               sx={{ gridColumn: '1 / -1' }}
             />

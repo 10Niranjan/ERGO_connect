@@ -52,14 +52,15 @@ class DevDataSeeder implements ApplicationRunner {
 	public void run(ApplicationArguments args) {
 		String hash = passwordEncoder.encode(PASSWORD);
 		boolean fresh = companies.count() == 0;
-		Company ergo = fresh ? company("ERGO", "ERGO", ERGO) : companies.findByCodeIgnoreCase("ERGO").orElseThrow();
-		Company acme = fresh ? company("ACME-AUTO", "Acme Automotive", CUSTOMER) : companies.findByCodeIgnoreCase("ACME-AUTO").orElseThrow();
+		Company ergo = fresh ? company("ERGO", "ERGO", ERGO) : existing("ERGO", "admin@ergo.dev", "ERGO");
+		Company acme = fresh ? company("ACME-AUTO", "Acme Automotive", CUSTOMER)
+				: existing("ACME-AUTO", "buyer@acme.dev", "Acme Automotive");
 		Company bharat = fresh ? company("BHARAT-MOTORS", "Bharat Motors", CUSTOMER)
-				: companies.findByCodeIgnoreCase("BHARAT-MOTORS").orElseThrow();
+				: existing("BHARAT-MOTORS", "buyer@bharat.dev", "Bharat Motors");
 		Company precision = fresh ? company("PRECISION-CAST", "Precision Castings", SUPPLIER)
-				: companies.findByCodeIgnoreCase("PRECISION-CAST").orElseThrow();
+				: existing("PRECISION-CAST", "sales@precision.dev", "Precision Castings");
 		Company shakti = fresh ? company("SHAKTI-FORGE", "Shakti Forgings", SUPPLIER)
-				: companies.findByCodeIgnoreCase("SHAKTI-FORGE").orElseThrow();
+				: existing("SHAKTI-FORGE", "sales@shakti.dev", "Shakti Forgings");
 		// Order matters on a fresh database: the frontend demo personas (demoAccounts.ts) sign tokens with these
 		// identity ids, so the first 20 users must come out as 1..20 in exactly this sequence.
 		user(ergo, "Asha", "Admin", "admin@ergo.dev", hash, Role.ERGO_ADMIN);
@@ -97,6 +98,20 @@ class DevDataSeeder implements ApplicationRunner {
 		entry(MasterList.PAYMENT_TERMS, "NET30", "Net 30 days", Map.of("description", "Payment 30 days from invoice"));
 		entry(MasterList.PAYMENT_TERMS, "ADV50", "50% advance, 50% before dispatch", Map.of());
 		log.warn("Seeded dev demo data. Every demo user (e.g. admin@ergo.dev) has the password {}", PASSWORD);
+	}
+
+	/**
+	 * A demo company seeded earlier: by its code or, once V48 has renumbered it, as its demo user's company, or by its
+	 * name if someone has since changed that user's email.
+	 */
+	private Company existing(String code, String demoUser, String name) {
+		return companies.findByCodeIgnoreCase(code)
+			.or(() -> users.findByEmail(demoUser).flatMap(user -> companies.findById(user.companyId)))
+			.or(() -> companies.findByNameContainingIgnoreCase(name)
+				.stream()
+				.filter(company -> company.name.equalsIgnoreCase(name))
+				.findFirst())
+			.orElseThrow(() -> new IllegalStateException("Demo company " + code + " is not in this database"));
 	}
 
 	private Company company(String code, String name, CompanyType type) {

@@ -40,15 +40,19 @@ class DirectoryService implements Directory {
 		return companies.findById(id).map(DirectoryService::ref);
 	}
 
-	/**
-	 * The prefix of this customer's RFQ numbers: the one ERGO set, else initials of its name ("International
-	 * Consortium" -> IC), at most four. A derived prefix is stored the first time it is needed and made unique (a digit
-	 * is added when another company already has it), so two customers never share a number series.
-	 */
 	@Override
 	@Transactional
 	public String rfqPrefix(long companyId) {
-		Company c = companies.findById(companyId).orElseThrow();
+		return ensureRfqPrefix(companies, companies.findById(companyId).orElseThrow());
+	}
+
+	/**
+	 * The prefix of this customer's RFQ numbers: the one ERGO set, else initials of its name ("International
+	 * Consortium" -> IC), at most four. A derived prefix is stored on the (already saved) company and made unique (a
+	 * digit is added when another company already has it), so two customers never share a number series. Static so that
+	 * CompanyService, which this service depends on, can fill it at registration.
+	 */
+	static String ensureRfqPrefix(CompanyRepository companies, Company c) {
 		if (c.rfqPrefix != null) {
 			return c.rfqPrefix;
 		}
@@ -67,7 +71,7 @@ class DirectoryService implements Directory {
 		}
 		if (companies.findByRfqPrefix(prefix).isPresent()) {
 			// 99 other companies share these initials: the company's own id is unique by construction
-			prefix = "C" + Long.toString(companyId, 36).toUpperCase();
+			prefix = "C" + Long.toString(c.id, 36).toUpperCase();
 		}
 		c.rfqPrefix = prefix;
 		return prefix;

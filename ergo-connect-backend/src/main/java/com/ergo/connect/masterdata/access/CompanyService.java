@@ -142,6 +142,7 @@ public class CompanyService {
 		company.createdByUserId = me.userId();
 		apply(company, request.profile(), me);
 		companies.save(company);
+		fillRfqPrefix(company, me);
 		if (me.role() == Role.ERGO_KAM) { // otherwise the KAM could not see what they just added
 			User kam = users.findById(me.userId()).orElseThrow();
 			kam.accountIds.add(company.id);
@@ -161,6 +162,7 @@ public class CompanyService {
 			throw ApiException.conflict("The company is waiting for ERGO Management's decision and cannot be changed now");
 		}
 		apply(company, profile, me);
+		fillRfqPrefix(company, me);
 		return toView(company, me);
 	}
 
@@ -285,6 +287,9 @@ public class CompanyService {
 		if (blank(c.primaryContactName) || blank(c.primaryContactEmail)) {
 			missing.add("main contact name and email");
 		}
+		if (c.type == CompanyType.CUSTOMER && blank(c.rfqPrefix)) { // only a draft from before it was filled automatically
+			missing.add("RFQ prefix");
+		}
 		// ponytail: one exists-query per supplier row in a list; batch it if the company list ever grows large
 		if (c.type == CompanyType.SUPPLIER && !assessments.existsByCompanyIdAndKind(c.id,
 				CompanyAssessmentDtos.AssessmentKind.SUPPLIER_AUDIT)) {
@@ -363,10 +368,11 @@ public class CompanyService {
 	}
 
 	private void apply(Company company, CompanyProfile profile, CurrentUser me) {
-		// The RFQ prefix shapes ERGO's RFQ numbers, so only ERGO sets it; a customer's own edit leaves it as it is.
-		if (me.companyType() == CompanyType.ERGO) {
-			String prefix = profile.rfqPrefix();
-			if (prefix != null && companies.findByRfqPrefix(prefix).filter(other -> !other.id.equals(company.id)).isPresent()) {
+		// The RFQ prefix shapes ERGO's RFQ numbers, so only ERGO sets it; a customer's own edit leaves it as it is. Left
+		// empty it stays as it is too: it is required of a customer, and clearing it would restart its number series.
+		String prefix = profile.rfqPrefix();
+		if (me.companyType() == CompanyType.ERGO && prefix != null) {
+			if (companies.findByRfqPrefix(prefix).filter(other -> !other.id.equals(company.id)).isPresent()) {
 				throw ApiException.conflict("Another company already uses the RFQ prefix " + prefix);
 			}
 			company.rfqPrefix = prefix;
@@ -383,6 +389,13 @@ public class CompanyService {
 		company.primaryContactName = profile.primaryContactName();
 		company.primaryContactEmail = profile.primaryContactEmail();
 		company.primaryContactPhone = profile.primaryContactPhone();
+	}
+
+	/** A customer ERGO saves always ends up with an RFQ prefix (client item 11, decision D4). Call after save. */
+	private void fillRfqPrefix(Company company, CurrentUser me) {
+		if (company.type == CompanyType.CUSTOMER && me.companyType() == CompanyType.ERGO) {
+			DirectoryService.ensureRfqPrefix(companies, company);
+		}
 	}
 
 	/** The audience decides the shape (CLAUDE.md: separate DTOs per audience, chosen by company type, not by role). */
