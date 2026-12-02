@@ -33,6 +33,9 @@ public enum NotificationKind {
 	OVERDUE_ACTIVITY, OVERDUE_QUOTE, OVERDUE_NCR, OVERDUE_CAPA,
 
 	// Company onboarding (a company awaits approval; the approval decision)
-	COMPANY_APPROVAL_REQUESTED, COMPANY_APPROVAL_DECIDED
+	COMPANY_APPROVAL_REQUESTED, COMPANY_APPROVAL_DECIDED,
+
+	// Accounts: an ERGO Admin changed an account that has, gets or loses the ERGO Management role
+	MANAGEMENT_ACCOUNT_CHANGED
 
 }

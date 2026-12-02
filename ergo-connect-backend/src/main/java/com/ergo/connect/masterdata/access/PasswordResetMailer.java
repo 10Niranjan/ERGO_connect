@@ -113,6 +113,18 @@ class PasswordResetMailer {
 				If this wasn't you, contact your ERGO Connect administrator immediately.""");
 	}
 
+	/** An ERGO Admin changed an account that has, gets or loses the ERGO Management role (ARCHITECTURE.md §8, 2026-12-01). */
+	void sendManagementAccountNotice(String toEmail, String what) {
+		if (mailSender.isEmpty()) {
+			log.warn("No MailSender configured - could not notify {}: {}", toEmail, what);
+			return;
+		}
+		send(toEmail, "A Management account was changed in ERGO Connect", """
+				%s
+
+				Everybody in ERGO Management is told about this. If it was not expected, ask the ERGO Admin named above.""".formatted(what));
+	}
+
 	private void logUnsent(String toEmail, String label, String value) {
 		if (env.matchesProfiles("dev")) {
 			log.warn("No spring.mail.host configured - {} for {}: {}", label, toEmail, value);

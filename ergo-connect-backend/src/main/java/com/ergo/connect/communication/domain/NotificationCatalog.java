@@ -133,6 +133,10 @@ final class NotificationCatalog {
 		put(NotificationKind.COMPANY_APPROVAL_DECIDED, RESPONSE_RECEIVED, EnumSet.of(ERGO),
 				"Company approval decision recorded", null);
 
+		// Accounts (ERGO staff only; the publisher addresses Management and the person concerned)
+		put(NotificationKind.MANAGEMENT_ACCOUNT_CHANGED, ACTION_REQUIRED, EnumSet.of(ERGO),
+				"A Management account was changed", null);
+
 		// Scheduled reminders
 		put(NotificationKind.OVERDUE_ACTIVITY, OVERDUE_REMINDER, EnumSet.of(ERGO, CUSTOMER, SUPPLIER),
 				"NPD activity is overdue", "An NPD activity is overdue");

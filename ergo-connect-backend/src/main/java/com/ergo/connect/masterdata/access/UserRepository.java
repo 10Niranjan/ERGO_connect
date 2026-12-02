@@ -7,6 +7,8 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
+import com.ergo.connect.common.security.Role;
+
 /** Package-private, no unscoped finders beyond the internal ones documented below. */
 interface UserRepository extends Repository<User, Long> {
 
@@ -22,6 +24,10 @@ interface UserRepository extends Repository<User, Long> {
 	boolean existsByEmailIgnoreCase(String email);
 
 	List<User> findByIdIn(Collection<Long> ids);
+
+	/** Everybody holding the role, deactivated ones included. */
+	@Query("select distinct u from User u join u.roles r where r = :role and u.deletedAt is null")
+	List<User> findHolding(Role role);
 
 	List<User> findByCompanyIdAndActiveTrueOrderByFirstNameAscLastNameAsc(Long companyId);
 
