@@ -25,7 +25,9 @@ public interface QuotationApi {
 	Optional<ApprovedPart> approvedPart(long rfqItemId);
 
 	/** A part of the caller's own company whose quotation it approved (flow doc step 6: Customer NPD raises a Sample PO for it). Never carries the supplier. */
-	record CustomerApprovedPart(long rfqId, String rfqNumber, long rfqItemId, String partNumber, java.time.Instant approvedAt) {
+	/** {@code supplierCompanyId} is for the server's own checks: a customer is never shown its supplier. */
+	record CustomerApprovedPart(long rfqId, String rfqNumber, long rfqItemId, String partNumber, java.time.Instant approvedAt,
+			long supplierCompanyId) {
 	}
 
 	/** The caller's own approved parts; empty for every ERGO and supplier caller. */

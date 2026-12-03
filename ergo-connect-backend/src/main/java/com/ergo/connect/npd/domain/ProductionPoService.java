@@ -220,9 +220,14 @@ public class ProductionPoService {
 		}
 		Set<Long> taken = openOrders(approved.stream().map(p -> p.id).toList());
 		Set<ProductionPoAction> actions = ModuleSwitch.writable(Module.OFP) ? EnumSet.of(ProductionPoAction.RAISE) : Set.of();
+		List<Long> involved = new java.util.ArrayList<>(List.of(me.companyId()));
+		approved.forEach(p -> involved.add(p.supplierCompanyId));
+		Set<Long> closed = directory.companies(involved.stream().filter(java.util.Objects::nonNull).toList()).values().stream()
+			.filter(CompanyRef::suspended).map(CompanyRef::id).collect(Collectors.toSet()); // what the D7 guard refuses
 		return approved.stream()
 			.filter(p -> !taken.contains(p.id))
-			.map(p -> new EligibleProject(p.id, p.npdNumber, p.partNumber, p.revision, actions))
+			.map(p -> new EligibleProject(p.id, p.npdNumber, p.partNumber, p.revision,
+					closed.contains(me.companyId()) || closed.contains(p.supplierCompanyId) ? Set.of() : actions))
 			.toList();
 	}
 
@@ -248,6 +253,7 @@ public class ProductionPoService {
 		if (!openOrders(List.of(source.id)).isEmpty()) {
 			throw ApiException.conflict("A production order for this part is already open.");
 		}
+		directory.requireOpenForNewWork(java.util.Arrays.asList(me.companyId(), source.supplierCompanyId)); // D7
 		ProductionPo po = new ProductionPo();
 		po.productionPoNumber = "PPO-%d-%05d".formatted(Year.now().getValue(),
 				jdbc.queryForObject("SELECT nextval('production_po_number_seq')", Long.class));

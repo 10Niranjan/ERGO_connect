@@ -232,10 +232,18 @@ public class SamplePoService {
 		// a part converted before Sample POs existed already has its project
 		projects.findBySourceRfqItemIdIn(itemIds).forEach(p -> taken.add(p.sourceRfqItemId));
 		Set<SamplePoAction> actions = ModuleSwitch.writable(Module.NPD) ? EnumSet.of(SamplePoAction.RAISE) : Set.of();
+		Set<Long> closed = closedToNewWork(approved.stream().map(CustomerApprovedPart::supplierCompanyId), me); // D7
 		return approved.stream()
 			.filter(p -> !taken.contains(p.rfqItemId()))
-			.map(p -> new EligiblePart(p.rfqId(), p.rfqNumber(), p.rfqItemId(), p.partNumber(), p.approvedAt(), actions))
+			.map(p -> new EligiblePart(p.rfqId(), p.rfqNumber(), p.rfqItemId(), p.partNumber(), p.approvedAt(),
+					closed.contains(me.companyId()) || closed.contains(p.supplierCompanyId()) ? Set.of() : actions))
 			.toList();
+	}
+
+	/** Which of these companies, and the caller's own, are suspended: what the D7 guard would refuse. */
+	private Set<Long> closedToNewWork(java.util.stream.Stream<Long> companyIds, CurrentUser me) {
+		return directory.companies(java.util.stream.Stream.concat(companyIds, java.util.stream.Stream.of(me.companyId())).toList())
+			.values().stream().filter(CompanyRef::suspended).map(CompanyRef::id).collect(Collectors.toSet());
 	}
 
 	// ---------------------------------------------------------------- customer: raise and correct
@@ -264,6 +272,7 @@ public class SamplePoService {
 		if (!projects.findBySourceRfqItemIdIn(Set.of(part.rfqItemId())).isEmpty()) {
 			throw ApiException.conflict("This part already has an NPD project.");
 		}
+		directory.requireOpenForNewWork(List.of(me.companyId(), part.supplierCompanyId())); // decision D7
 		SamplePo po = new SamplePo();
 		po.samplePoNumber = "SPO-%d-%05d".formatted(Year.now().getValue(),
 				jdbc.queryForObject("SELECT nextval('sample_po_number_seq')", Long.class));

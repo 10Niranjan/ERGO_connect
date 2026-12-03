@@ -86,6 +86,9 @@ class Company {
 	/** ERGO Management's latest review comment (its question when it asks for more information). ERGO only. */
 	String reviewComment;
 
+	/** Why ERGO Management suspended it, set exactly while it is SUSPENDED (database check). ERGO only. */
+	String suspensionReason;
+
 	/** Who last sent the company for approval; like the registrant, they may not review it. */
 	Long submittedByUserId;
 

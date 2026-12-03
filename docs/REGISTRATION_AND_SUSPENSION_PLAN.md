@@ -1,6 +1,6 @@
 # Registration tabs and company suspension: build plan
 
-Date: 2026-12-01. Status: **approved; slice 0 done except the production database (release blocker); slice 1 committed (f60a479); slice 2 committed (3accc56); slice 3 done and tested (907 tests, 0 failures, 1 skip); slice 4 done and tested (928 tests, 0 failures, 1 skip); next option A (alert Management about account changes), then slices 5-7. Nothing pushed or released.**
+Date: 2026-12-01. Status: **approved; slice 0 done except the production database (release blocker); slice 1 committed (f60a479); slice 2 committed (3accc56); slice 3 done and tested (907 tests, 0 failures, 1 skip); slice 4 committed (78e0f4d); option A committed (1064d9f, 945 tests); slice 5 (suspension core) built, security-reviewed, fixes re-reviewed, NOT committed (full verify and browser check still to run); then slices 6-7. Nothing pushed or released.**
 Baseline before any code (commit 223c4e9): backend 861 tests, 0 failures, 1 deliberate skip; frontend lint 0 errors / 27 warnings; build passes.
 Source: the client's filled "Registration Information Lists and Follow-up Questions" PDF (40 fields, 18a-f, C1-C4), plus the 19 November answers.
 The client is not to be asked anything more, so every gap is decided here (section 2).

@@ -320,7 +320,8 @@ public class RfqService {
 		CurrentUser me = CurrentUser.get();
 		Rfq rfq = new Rfq();
 		rfq.customerCompanyId = customerFor(me, form.customerCompanyId());
-		rfq.number = nextNumber(rfq.customerCompanyId);
+		rfq.number = nextNumber(rfq.customerCompanyId); // first: it may store the prefix on the company row the guard share-locks
+		directory.requireOpenForNewWork(List.of(rfq.customerCompanyId));
 		rfq.sourceType = isErgo(me) ? SourceType.ERGO : SourceType.CUSTOMER;
 		rfq.createdByUserId = me.userId();
 		rfq.status = DRAFT;
@@ -381,6 +382,7 @@ public class RfqService {
 		require(RfqAction.CLONE, me, source);
 		Rfq copy = new Rfq();
 		copy.number = nextNumber(source.customerCompanyId);
+		directory.requireOpenForNewWork(List.of(source.customerCompanyId));
 		copy.sourceType = isErgo(me) ? SourceType.ERGO : SourceType.CUSTOMER;
 		copy.customerCompanyId = source.customerCompanyId;
 		copy.createdByUserId = me.userId();
@@ -429,6 +431,9 @@ public class RfqService {
 		CurrentUser me = CurrentUser.get();
 		Rfq rfq = visible(me, id);
 		require(RfqAction.SUBMIT, me, rfq);
+		if (rfq.status == DRAFT) { // a first submission starts new work; answering a clarification does not (D7)
+			directory.requireOpenForNewWork(List.of(rfq.customerCompanyId));
+		}
 		requireComplete(rfq, items.findByRfqIdOrderByLineNo(rfq.id));
 		if (rfq.status == CLARIFICATION_REQUIRED) {
 			rfq.clarificationAnswer = required(comment, "Answer the clarification question before resubmitting");
@@ -846,7 +851,7 @@ public class RfqService {
 			throw ApiException.unprocessable("Choose the customer");
 		}
 		CompanyRef customer = directory.company(requested)
-			.filter(c -> c.type() == CompanyType.CUSTOMER && c.active())
+			.filter(c -> c.type() == CompanyType.CUSTOMER && c.operating()) // suspended: the guard says so
 			.orElseThrow(() -> ApiException.unprocessable("Customer not found or not active"));
 		if (me.role() == ERGO_KAM && !directory.accountsOf(me.userId()).contains(customer.id())) {
 			throw ApiException.unprocessable("This customer is not one of your accounts");
@@ -985,6 +990,12 @@ public class RfqService {
 		Map<Long, MasterDataApi.Named> currencies = masterData.describe(Ref.CURRENCY, List.of(r.currencyId));
 		Map<Long, MasterDataApi.Named> terms = masterData.describe(Ref.PAYMENT_TERM, ids(List.of(r), x -> x.paymentTermId));
 		Set<RfqAction> actions = actions(me, r);
+		if (directory.company(r.customerCompanyId).map(CompanyRef::suspended).orElse(false)) { // what the guard refuses (D7)
+			if (r.status == DRAFT) {
+				actions.remove(RfqAction.SUBMIT);
+			}
+			actions.remove(RfqAction.CLONE);
+		}
 
 		if (!isErgo(me)) {
 			List<ItemView> own = itemViews(r, me, parts);

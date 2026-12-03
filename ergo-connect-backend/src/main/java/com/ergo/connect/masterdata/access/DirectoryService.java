@@ -1,18 +1,28 @@
 package com.ergo.connect.masterdata.access;
 
 import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ergo.connect.common.exception.ApiException;
+import com.ergo.connect.common.security.CompanyType;
 import com.ergo.connect.common.security.CurrentUser;
 import com.ergo.connect.common.security.Role;
 import com.ergo.connect.masterdata.api.Directory;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 
 @Service
 @Transactional(readOnly = true)
@@ -24,10 +34,45 @@ class DirectoryService implements Directory {
 
 	private final CompanyService companyService;
 
-	DirectoryService(CompanyRepository companies, UserRepository users, CompanyService companyService) {
+	private final JdbcTemplate jdbc;
+
+	private final EntityManager entityManager;
+
+	DirectoryService(CompanyRepository companies, UserRepository users, CompanyService companyService, JdbcTemplate jdbc,
+			EntityManager entityManager) {
 		this.companies = companies;
 		this.users = users;
 		this.companyService = companyService;
+		this.jdbc = jdbc;
+		this.entityManager = entityManager;
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void requireOpenForNewWork(Collection<Long> companyIds) {
+		List<Long> ids = companyIds.stream().filter(Objects::nonNull).distinct().sorted().toList();
+		if (ids.isEmpty()) {
+			return;
+		}
+		// every row, not just the suspended ones: a suspension decided now must wait for this transaction (in id order)
+		List<Map<String, Object>> rows = jdbc.queryForList("SELECT company_id, company_name, status FROM companies WHERE company_id IN ("
+				+ String.join(",", Collections.nCopies(ids.size(), "?")) + ") ORDER BY company_id FOR SHARE", ids.toArray());
+		List<Map<String, Object>> suspended = rows.stream()
+			.filter(r -> CompanyStatus.SUSPENDED.name().equals(r.get("status")))
+			.toList();
+		if (suspended.isEmpty()) {
+			return;
+		}
+		CurrentUser me = CurrentUser.get();
+		if (me.companyType() == CompanyType.ERGO) {
+			throw ApiException.conflict(suspended.stream().map(r -> (String) r.get("company_name")).collect(Collectors.joining(", "))
+					+ (suspended.size() == 1 ? " is" : " are") + " suspended: nothing new can start until ERGO Management lifts the suspension");
+		}
+		if (suspended.stream().anyMatch(r -> ((Number) r.get("company_id")).longValue() == me.companyId())) {
+			throw ApiException.conflict("Your company is suspended: nothing new can be started until ERGO lifts the suspension. "
+					+ "ERGO can tell you more.");
+		}
+		throw ApiException.conflict("This cannot be started right now. ERGO can tell you more."); // never names a supplier
 	}
 
 	@Override
@@ -43,7 +88,17 @@ class DirectoryService implements Directory {
 	@Override
 	@Transactional
 	public String rfqPrefix(long companyId) {
-		return ensureRfqPrefix(companies, companies.findById(companyId).orElseThrow());
+		Company company = companies.findById(companyId).orElseThrow();
+		if (company.rfqPrefix != null) {
+			return company.rfqPrefix;
+		}
+		// Security review M2 (slice 5): two first RFQs at once would both derive and store it, and one would fail on the
+		// row's version. The first locks the row and writes it now; the other waits, re-reads it and uses it. The refresh
+		// drops unsaved changes to this company: call it before the transaction edits the company (re-review, Low).
+		entityManager.refresh(company, LockModeType.PESSIMISTIC_WRITE);
+		String prefix = ensureRfqPrefix(companies, company);
+		entityManager.flush();
+		return prefix;
 	}
 
 	/**
@@ -136,7 +191,8 @@ class DirectoryService implements Directory {
 	}
 
 	private static CompanyRef ref(Company c) {
-		return new CompanyRef(c.id, c.code, c.name, c.type, c.status == CompanyStatus.ACTIVE);
+		return new CompanyRef(c.id, c.code, c.name, c.type, c.status == CompanyStatus.ACTIVE,
+				c.status == CompanyStatus.SUSPENDED);
 	}
 
 }

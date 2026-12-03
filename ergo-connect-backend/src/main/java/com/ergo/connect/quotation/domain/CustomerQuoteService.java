@@ -187,6 +187,9 @@ public class CustomerQuoteService {
 			}
 			chosen.add(invitation);
 		}
+		List<Long> involved = new ArrayList<>(List.of(rfq.customerCompanyId()));
+		chosen.forEach(i -> involved.add(i.supplierCompanyId));
+		directory.requireOpenForNewWork(involved); // decision D7
 		Map<Long, SupplierQuote> quoteByInvitation = reader.byInvitation(chosen);
 		Map<Long, QuoteData> submitted = reader.lastSubmitted(quoteByInvitation.values());
 		LocalDate today = LocalDate.now();

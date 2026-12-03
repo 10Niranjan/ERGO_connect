@@ -11,6 +11,11 @@ export function CompanyStatusCell({ company }: { company: Company }) {
   return (
     <Stack spacing={0.5} sx={{ alignItems: 'flex-start', maxWidth: 260 }}>
       <Chip size="small" color={STATUS_COLORS[company.status]} label={STATUS_LABELS[company.status]} />
+      {company.status === 'SUSPENDED' && company.suspensionReason && (
+        <Typography variant="caption" color="error.main">
+          Suspended: {company.suspensionReason}
+        </Typography>
+      )}
       {showComment && (
         <Typography variant="caption" color="text.secondary">
           Management: {company.reviewComment}

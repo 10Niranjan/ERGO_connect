@@ -51,8 +51,9 @@ public final class AuthDtos {
 	public record RoleOption(Role code, String name, CompanyType companyType) {
 	}
 
+	/** {@code companySuspended}: only hides buttons that start new work; the server refuses that work anyway (D7). */
 	public record SessionUser(long id, String firstName, String lastName, String email, long companyId,
-			String companyName, CompanyType companyType, boolean twoFactorEnabled) {
+			String companyName, CompanyType companyType, boolean twoFactorEnabled, boolean companySuspended) {
 	}
 
 	/** Everything the client needs for the current session. The access token lives in memory only. */

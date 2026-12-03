@@ -97,7 +97,7 @@ class QuotationApiService implements QuotationApi {
 				RfqApi.CustomerPart part = own.get(i.rfqItemId);
 				CustomerQuoteLine line = lines.findFirstByAssignmentIdOrderByIdDesc(i.id).orElseThrow();
 				return new CustomerApprovedPart(part.rfqId(), part.rfqNumber(), part.itemId(), part.partNumber(),
-						customerQuotes.findById(line.submissionId).orElseThrow().responseAt);
+						customerQuotes.findById(line.submissionId).orElseThrow().responseAt, i.supplierCompanyId);
 			})
 			.toList();
 	}

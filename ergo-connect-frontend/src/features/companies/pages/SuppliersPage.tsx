@@ -34,6 +34,7 @@ const TABS: { status: CompanyStatus; label: string; empty: string }[] = [
   { status: 'PENDING_APPROVAL', label: 'Pending approval', empty: 'No suppliers are waiting for approval.' },
   { status: 'INFO_REQUESTED', label: 'Sent back', empty: 'No suppliers were sent back for more information.' },
   { status: 'REJECTED', label: 'Rejected', empty: 'No rejected suppliers.' },
+  { status: 'SUSPENDED', label: 'Suspended', empty: 'No suspended suppliers.' },
   { status: 'INACTIVE', label: 'Inactive', empty: 'No inactive suppliers.' },
 ]
 

@@ -6,6 +6,7 @@ import { useSendCompanyForApprovalMutation, useSetCompanyActiveMutation, type Co
 import { AssessmentsDialog } from './AssessmentsDialog'
 import { CompanyDialog } from './CompanyDialog'
 import { ReviewDialog } from './ReviewDialog'
+import { SuspensionDialog } from './SuspensionDialog'
 import { useConfirm } from '@/components/ui/useConfirm'
 
 interface Props {
@@ -25,6 +26,7 @@ export function CompanyRowActions({ company, onError }: Props) {
   const [addingUser, setAddingUser] = useState(false)
   const [assessing, setAssessing] = useState(false)
   const [reviewing, setReviewing] = useState<ReviewDecision | null>(null)
+  const [suspending, setSuspending] = useState<'suspend' | 'lift' | null>(null)
   const [issued, setIssued] = useState<{ email: string; password: string } | null>(null)
   const [confirm, confirmDialog] = useConfirm()
   const can = (action: Company['actions'][number]) => company.actions.includes(action)
@@ -76,6 +78,16 @@ export function CompanyRowActions({ company, onError }: Props) {
           Send for approval
         </Button>
       )}
+      {can('SUSPEND') && (
+        <Button size="small" color="error" onClick={() => setSuspending('suspend')}>
+          Suspend
+        </Button>
+      )}
+      {can('LIFT_SUSPENSION') && (
+        <Button size="small" onClick={() => setSuspending('lift')}>
+          Lift suspension
+        </Button>
+      )}
       {can('DEACTIVATE') && (
         <Button
           size="small"
@@ -97,6 +109,7 @@ export function CompanyRowActions({ company, onError }: Props) {
       )}
       {assessing && <AssessmentsDialog company={company} onClose={() => setAssessing(false)} />}
       {editing && <CompanyDialog company={company} onClose={() => setEditing(false)} />}
+      {suspending && <SuspensionDialog company={company} lift={suspending === 'lift'} onClose={() => setSuspending(null)} />}
       {reviewing && <ReviewDialog company={company} decision={reviewing} onClose={() => setReviewing(null)} />}
       {addingUser && (
         <UserDialog

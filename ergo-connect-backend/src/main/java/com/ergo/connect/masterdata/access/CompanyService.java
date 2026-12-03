@@ -52,7 +52,7 @@ import jakarta.persistence.LockModeType;
 public class CompanyService {
 
 	/** Statuses ERGO Quality works with: a company still being registered or reviewed is not one (client 2026-10-21). */
-	private static final Set<CompanyStatus> QUALITY_VISIBLE = EnumSet.of(ACTIVE, INACTIVE);
+	private static final Set<CompanyStatus> QUALITY_VISIBLE = EnumSet.of(ACTIVE, INACTIVE, CompanyStatus.SUSPENDED);
 
 	/** Who sees a company's audit reports or assessments (ERGO Quality: suppliers only). */
 	private static final Set<Role> ASSESSMENT_VIEWERS = EnumSet.of(Role.ERGO_ADMIN, Role.ERGO_MANAGEMENT, Role.ERGO_RFQ,
@@ -265,6 +265,43 @@ public class CompanyService {
 		}
 		company.status = active ? ACTIVE : INACTIVE;
 		return toView(company, me);
+	}
+
+	/**
+	 * ERGO Management suspends an approved company with a reason (client question 18): its users still sign in and what
+	 * is running goes on (decision D8); nothing new starts with it (D7, {@link DirectoryService#requireOpenForNewWork}).
+	 * Never in a "Login as" session (the filter refuses the path too).
+	 */
+	public CompanyView suspend(long id, String reason) {
+		return suspension(id, reason, ACTIVE, CompanyStatus.SUSPENDED);
+	}
+
+	public CompanyView liftSuspension(long id, String reason) {
+		return suspension(id, reason, CompanyStatus.SUSPENDED, ACTIVE);
+	}
+
+	private CompanyView suspension(long id, String reason, CompanyStatus from, CompanyStatus to) {
+		CurrentUser me = CurrentUser.get();
+		Company company = visible(me, id);
+		if (company.type == CompanyType.ERGO) {
+			throw ApiException.unprocessable("The ERGO company cannot be suspended");
+		}
+		if (!canSuspend(me, company)) {
+			throw ApiException.forbidden("Only ERGO Management suspends a company or lifts a suspension");
+		}
+		if (company.status != from) {
+			throw ApiException.conflict(to == ACTIVE ? "The company is not suspended"
+					: "Only an approved, active company can be suspended");
+		}
+		String why = Blank.cleanLines(reason);
+		audit.reason(why); // stored with the status change: who, when, old and new status
+		company.status = to;
+		company.suspensionReason = to == ACTIVE ? null : why;
+		return toView(company, me);
+	}
+
+	private static boolean canSuspend(CurrentUser me, Company company) {
+		return me.role() == Role.ERGO_MANAGEMENT && !me.impersonated() && company.type != CompanyType.ERGO;
 	}
 
 	private CompanyView review(long id, String comment, CompanyStatus outcome) {
@@ -524,6 +561,14 @@ public class CompanyService {
 		if (canViewFinancial(me, c)) {
 			actions.add(CompanyAction.VIEW_FINANCIAL);
 		}
+		if (canSuspend(me, c)) {
+			if (c.status == ACTIVE) {
+				actions.add(CompanyAction.SUSPEND);
+			}
+			if (c.status == CompanyStatus.SUSPENDED) {
+				actions.add(CompanyAction.LIFT_SUSPENSION);
+			}
+		}
 		if (me.role() == Role.ERGO_ADMIN && c.type != CompanyType.ERGO) {
 			if (c.status == ACTIVE) {
 				actions.add(CompanyAction.DEACTIVATE);
@@ -544,7 +589,7 @@ public class CompanyService {
 		boolean commentShown = me.role() == Role.ERGO_MANAGEMENT
 				|| ((c.status == INFO_REQUESTED || c.status == REJECTED) && canSend(me, c));
 		return new ErgoCompanyResponse(c.id, c.code, c.type, c.status, profile, actions,
-				commentShown ? c.reviewComment : null, missing);
+				commentShown ? c.reviewComment : null, missing, c.suspensionReason);
 	}
 
 }

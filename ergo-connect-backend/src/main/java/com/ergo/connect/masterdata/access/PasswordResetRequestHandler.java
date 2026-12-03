@@ -61,7 +61,7 @@ class PasswordResetRequestHandler {
 			Company company = companies.findById(user.companyId).orElseThrow();
 			// security review decision (ARCHITECTURE.md §8): ERGO-side access stays gated by another admin's
 			// manual reset (SRS §12.13.1), not just one inbox - customers/suppliers still get full self-service
-			if (!user.active || company.status != CompanyStatus.ACTIVE || company.type == CompanyType.ERGO) {
+			if (!user.active || !company.status.signsIn() || company.type == CompanyType.ERGO) {
 				return;
 			}
 			String token = resetTokens.create(user.id, Instant.now().plus(ttl));

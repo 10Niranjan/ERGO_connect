@@ -38,7 +38,7 @@ export function RfqListPage() {
   const { data, isLoading, isFetching, error } = useRfqsQuery({ page, size, status, q })
   const navigate = useNavigate()
   const isErgo = session?.user.companyType === 'ERGO'
-  const canCreate = useCan(RFQ_CREATE)
+  const canCreate = useCan(RFQ_CREATE) && !session?.user.companySuspended
   const rfqs = data?.items ?? []
   const total = data?.total ?? 0
 

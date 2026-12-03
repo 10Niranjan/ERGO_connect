@@ -623,7 +623,7 @@ public class InspectionService {
 		if (companyId == null) {
 			return null;
 		}
-		return directory.company(companyId).filter(c -> c.type() == type && c.active())
+		return directory.company(companyId).filter(c -> c.type() == type && c.operating()) // running work (D8)
 			.orElseThrow(() -> ApiException.unprocessable(label + " not found or not active"))
 			.id();
 	}

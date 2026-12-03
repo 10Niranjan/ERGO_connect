@@ -40,7 +40,7 @@ export function NcrUpdateDialog({ mode, ncr, onClose }: { mode: UpdateMode; ncr:
   const companiesLocked = ncr.linkedModule === 'NPD' || ncr.linkedModule === 'OFP'
   const { data: companies = [] } = useCompaniesQuery(undefined, { skip: ergo === null })
   const { data: users = [] } = useUsersQuery(undefined, { skip: ergo === null })
-  const active = companies.filter((c) => c.status === 'ACTIVE')
+  const active = companies.filter((c) => c.status === 'ACTIVE' || c.status === 'SUSPENDED') // running work goes on (D8)
 
   const [edit, editing] = useEditNcrMutation()
   const [moveToContainment, movingToContainment] = useMoveNcrToContainmentMutation()

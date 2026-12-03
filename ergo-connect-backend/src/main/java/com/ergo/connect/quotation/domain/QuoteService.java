@@ -273,7 +273,7 @@ public class QuoteService {
 			.companies(form.subRfqs().stream().map(SubRfqForm::supplierId).collect(Collectors.toSet()));
 		for (SubRfqForm sub : form.subRfqs()) {
 			CompanyRef company = companies.get(sub.supplierId());
-			if (company == null || company.type() != CompanyType.SUPPLIER || !company.active()) {
+			if (company == null || company.type() != CompanyType.SUPPLIER || !company.operating()) { // suspended: the guard
 				throw ApiException.unprocessable("Only active suppliers can be sent parts");
 			}
 			if (!supplierIds.add(sub.supplierId())) {
@@ -292,6 +292,7 @@ public class QuoteService {
 				sentItems.add(itemId);
 			}
 		}
+		directory.requireOpenForNewWork(Stream.concat(Stream.of(rfq.customerCompanyId()), supplierIds.stream()).toList()); // D7
 		rfqs.distributing(rfqId); // 409 / 422 (an incomplete RFQ is listed) before anything is saved
 		int subNo = subRfqs.countByRfqId(rfqId);
 		for (SubRfqForm sub : form.subRfqs()) {

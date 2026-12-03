@@ -13,13 +13,29 @@ import com.ergo.connect.common.security.CompanyType;
  */
 public interface Directory {
 
-	record CompanyRef(long id, String code, String name, CompanyType type, boolean active) {
+	/** {@code active}: approved and open for new work; {@code suspended}: approved, running work only (D7, D8). */
+	record CompanyRef(long id, String code, String name, CompanyType type, boolean active, boolean suspended) {
+
+		/** Approved and not deactivated: what is already running with it goes on (decision D8). */
+		public boolean operating() {
+			return active || suspended;
+		}
+
 	}
 
 	record UserRef(long id, String name, long companyId) {
 	}
 
 	Optional<CompanyRef> company(long id);
+
+	/**
+	 * Decision D7, the one guard every start of new work passes (a new, cloned or submitted RFQ, parts sent to a supplier,
+	 * a customer quotation, a Sample PO, a production order, a manual order): 409 when one of these companies is
+	 * suspended. The rows stay share-locked until the caller's transaction ends, so a suspension decided meanwhile waits
+	 * for it. Only ERGO is told which company; a customer is never told about a supplier. Unknown ids and nulls are
+	 * ignored (the caller checks existence). Needs the caller's transaction.
+	 */
+	void requireOpenForNewWork(Collection<Long> companyIds);
 
 	/**
 	 * Ids of the companies whose name contains {@code fragment} (case-insensitive, wildcards literal), for another module's

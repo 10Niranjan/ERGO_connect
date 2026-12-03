@@ -47,9 +47,14 @@ public final class CompanyDtos {
 	public record ReviewRequest(@Size(max = 1000) String comment) {
 	}
 
+	/** Suspending and lifting always say why (client question 18); kept in the audit trail. */
+	public record SuspensionRequest(@NotNull @NotInvisiblyBlank @Size(max = 1000) String reason) {
+	}
+
 	/** What the caller may do with this company now (by role and status), so the UI shows only valid buttons. */
 	public enum CompanyAction {
-		EDIT, SEND_FOR_APPROVAL, APPROVE, REJECT, REQUEST_INFO, ACTIVATE, DEACTIVATE, ADD_USER, VIEW_ASSESSMENTS, VIEW_FINANCIAL
+		EDIT, SEND_FOR_APPROVAL, APPROVE, REJECT, REQUEST_INFO, ACTIVATE, DEACTIVATE, ADD_USER, VIEW_ASSESSMENTS, VIEW_FINANCIAL,
+		SUSPEND, LIFT_SUSPENSION
 	}
 
 	/** One company, in the shape its audience may see. */
@@ -70,7 +75,7 @@ public final class CompanyDtos {
 	 */
 	public record ErgoCompanyResponse(long id, String code, CompanyType type, CompanyStatus status,
 			CompanyProfile profile, Set<CompanyAction> actions, String reviewComment,
-			List<String> missing) implements CompanyView {
+			List<String> missing, String suspensionReason) implements CompanyView {
 	}
 
 }

@@ -118,8 +118,12 @@ public class UserAdminService {
 	public CreatedUserResponse create(CreateUserRequest request) {
 		Role caller = CurrentUser.get().role();
 		Company company = companies.findById(request.companyId())
-			.filter(c -> c.status == CompanyStatus.ACTIVE)
 			.orElseThrow(() -> ApiException.unprocessable("Company not found or not active (approve it first)"));
+		if (company.status != CompanyStatus.ACTIVE) { // nobody new joins a suspended company either (decision D7)
+			throw ApiException.unprocessable(company.status == CompanyStatus.SUSPENDED
+					? "The company is suspended: no new accounts until ERGO Management lifts the suspension"
+					: "Company not found or not active (approve it first)");
+		}
 		if (caller != Role.ERGO_ADMIN && company.type != CompanyType.SUPPLIER) {
 			throw ApiException.forbidden("You can create accounts for supplier companies only");
 		}

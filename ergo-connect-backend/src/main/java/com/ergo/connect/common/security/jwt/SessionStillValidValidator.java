@@ -41,7 +41,7 @@ class SessionStillValidValidator implements OAuth2TokenValidator<Jwt> {
 				    JOIN users u ON u.user_id = s.user_id
 				    JOIN companies c ON c.company_id = u.company_id
 				    WHERE s.session_id = ? AND s.user_id = ? AND s.revoked_at IS NULL AND s.expires_at > now()
-				      AND u.active AND u.deleted_at IS NULL AND c.status = 'ACTIVE'
+				      AND u.active AND u.deleted_at IS NULL AND c.status IN ('ACTIVE', 'SUSPENDED')
 				      AND s.impersonated_by_user_id IS NOT DISTINCT FROM ?::bigint
 				      AND (s.parent_session_id IS NULL OR EXISTS (
 				          SELECT 1 FROM user_sessions p

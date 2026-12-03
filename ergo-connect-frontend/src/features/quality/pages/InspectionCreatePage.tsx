@@ -28,7 +28,7 @@ export function InspectionCreatePage() {
     customerVisible: false,
   })
   const set = (k: keyof typeof s) => (e: { target: { value: string } }) => setS((p) => ({ ...p, [k]: e.target.value }))
-  const active = companies.filter((c) => c.status === 'ACTIVE')
+  const active = companies.filter((c) => c.status === 'ACTIVE' || c.status === 'SUSPENDED') // running work goes on (D8)
   // Security review M5: for a linkedModule of NPD/OFP, the server always derives both companies from that record
   // and ignores whatever this form sends for them (InspectionService.create) - the pickers would just be misleading.
   const companiesDerived = s.linkedModule === 'NPD' || s.linkedModule === 'OFP'

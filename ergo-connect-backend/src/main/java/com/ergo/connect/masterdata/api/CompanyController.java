@@ -22,6 +22,7 @@ import com.ergo.connect.masterdata.access.CompanyDtos.CompanyProfile;
 import com.ergo.connect.masterdata.access.CompanyDtos.CompanyRequest;
 import com.ergo.connect.masterdata.access.CompanyDtos.CompanyView;
 import com.ergo.connect.masterdata.access.CompanyDtos.ReviewRequest;
+import com.ergo.connect.masterdata.access.CompanyDtos.SuspensionRequest;
 import com.ergo.connect.masterdata.access.CompanyService;
 import com.ergo.connect.masterdata.access.CompanyStatus;
 import com.ergo.connect.masterdata.access.UserDtos.ActiveRequest;
@@ -117,6 +118,19 @@ class CompanyController {
 	@PreAuthorize(REVIEWERS)
 	CompanyView requestInfo(@PathVariable long id, @Valid @RequestBody ReviewRequest body) {
 		return companies.requestInfo(id, body.comment());
+	}
+
+	/** Nothing new starts with a suspended company; its users sign in and what is running goes on (decisions D7, D8). */
+	@PostMapping("/{id}/suspend")
+	@PreAuthorize(REVIEWERS)
+	CompanyView suspend(@PathVariable long id, @Valid @RequestBody SuspensionRequest body) {
+		return companies.suspend(id, body.reason());
+	}
+
+	@PostMapping("/{id}/lift-suspension")
+	@PreAuthorize(REVIEWERS)
+	CompanyView liftSuspension(@PathVariable long id, @Valid @RequestBody SuspensionRequest body) {
+		return companies.liftSuspension(id, body.reason());
 	}
 
 	@PutMapping("/{id}/active")

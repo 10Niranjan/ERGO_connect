@@ -327,6 +327,7 @@ public class OrderService {
 		order.orderNumber = nextOrderNumber();
 		order.customerCompanyId = requireCompany(form.customerCompanyId(), CompanyType.CUSTOMER, "Customer");
 		order.supplierCompanyId = requireCompany(form.supplierCompanyId(), CompanyType.SUPPLIER, "Supplier");
+		directory.requireOpenForNewWork(List.of(order.customerCompanyId, order.supplierCompanyId)); // decision D7
 		if (!inScope(me, order)) { // never create what the caller could not then see (a KAM: only its own accounts)
 			throw ApiException.forbidden("This order would be outside your own accounts");
 		}
@@ -350,6 +351,7 @@ public class OrderService {
 		CurrentUser me = CurrentUser.get();
 		requireEditor(me);
 		HandoverProject project = npdApi.handover(npdProjectId);
+		// no suspension guard: this continues the customer's production order, raised before (running work, decision D8)
 		Order order = new Order();
 		order.orderNumber = nextOrderNumber();
 		order.customerCompanyId = project.customerCompanyId();
@@ -957,7 +959,7 @@ public class OrderService {
 	}
 
 	private long requireCompany(long companyId, CompanyType type, String label) {
-		return directory.company(companyId).filter(c -> c.type() == type && c.active())
+		return directory.company(companyId).filter(c -> c.type() == type && c.operating()) // suspended: the guard says so
 			.orElseThrow(() -> ApiException.unprocessable(label + " not found or not active"))
 			.id();
 	}

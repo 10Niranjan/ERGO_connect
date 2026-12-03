@@ -29,7 +29,7 @@ export function NcrCreatePage() {
     ownerUserId: '',
   })
   const set = (k: keyof typeof s) => (e: { target: { value: string } }) => setS((p) => ({ ...p, [k]: e.target.value }))
-  const active = companies.filter((c) => c.status === 'ACTIVE')
+  const active = companies.filter((c) => c.status === 'ACTIVE' || c.status === 'SUSPENDED') // running work goes on (D8)
   // Security review M5 precedent (same as InspectionCreatePage): for a linkedModule of NPD/OFP, the server always
   // derives both companies from that record and ignores whatever this form sends for them (NcrService.create).
   const companiesDerived = s.linkedModule === 'NPD' || s.linkedModule === 'OFP'

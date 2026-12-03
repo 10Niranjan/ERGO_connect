@@ -196,7 +196,7 @@ public class AuthService {
 			throw ApiException.unauthorized(INVALID_LOGIN);
 		}
 		Company company = companyOf(user);
-		if (!user.active || company.status != CompanyStatus.ACTIVE) {
+		if (!user.active || !company.status.signsIn()) {
 			throw ApiException.unauthorized(INVALID_LOGIN);
 		}
 		user.failedLoginCount = 0;
@@ -246,7 +246,7 @@ public class AuthService {
 			throw ApiException.unauthorized(INVALID_CODE);
 		}
 		Company company = companyOf(user);
-		if (!user.active || company.status != CompanyStatus.ACTIVE) {
+		if (!user.active || !company.status.signsIn()) {
 			throw ApiException.unauthorized(INVALID_CODE);
 		}
 		otpRateLimiter.release(ip); // a genuine success shouldn't cost a later legitimate attempt from this IP
@@ -324,7 +324,7 @@ public class AuthService {
 			.orElseThrow(() -> ApiException.unauthorized(SESSION_EXPIRED));
 		User user = users.findById(session.userId()).orElseThrow();
 		Company company = companyOf(user);
-		if (!user.active || company.status != CompanyStatus.ACTIVE) {
+		if (!user.active || !company.status.signsIn()) {
 			sessions.revoke(sessionToken);
 			throw ApiException.unauthorized(SESSION_EXPIRED);
 		}
@@ -371,7 +371,7 @@ public class AuthService {
 
 	/** Who a Super Admin may log in as: an active, undeleted user of an active company who is not a Super Admin. */
 	static boolean canShadow(User target, Company company) {
-		return target.active && target.deletedAt == null && company.status == CompanyStatus.ACTIVE
+		return target.active && target.deletedAt == null && company.status.signsIn()
 				&& !target.roles.contains(Role.ERGO_ADMIN);
 	}
 
@@ -536,7 +536,7 @@ public class AuthService {
 		// re-checked here, not just when the link was issued (security review finding): closes the race where
 		// the account was deactivated, its company deactivated, or - defence in depth - it's an ERGO user,
 		// after the token was minted but before it was used. The token is already spent either way.
-		if (!user.active || company.status != CompanyStatus.ACTIVE || company.type == CompanyType.ERGO) {
+		if (!user.active || !company.status.signsIn() || company.type == CompanyType.ERGO) {
 			throw ApiException.unprocessable("This reset link is invalid or has expired");
 		}
 		user.passwordHash = passwordEncoder.encode(newPassword);
@@ -616,7 +616,7 @@ public class AuthService {
 				new CurrentUser(user.id, company.id, company.type, role, sessionId, impersonatorId), mustChange);
 		return new SessionResponse(token, accessTokens.ttl().toSeconds(),
 				new SessionUser(user.id, user.firstName, user.lastName, user.email, company.id, company.name,
-						company.type, user.twoFactorEnabled),
+						company.type, user.twoFactorEnabled, company.status == CompanyStatus.SUSPENDED),
 				role, roles, mustChange, AccessPolicy.view(role, company.type), impersonation);
 	}
 

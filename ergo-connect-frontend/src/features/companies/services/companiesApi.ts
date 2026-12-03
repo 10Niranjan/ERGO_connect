@@ -1,7 +1,7 @@
 import { api } from '@/services/baseApi'
 import type { CompanyType } from '@/features/auth/store/authSlice'
 
-export type CompanyStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'INFO_REQUESTED' | 'ACTIVE' | 'INACTIVE' | 'REJECTED'
+export type CompanyStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'INFO_REQUESTED' | 'ACTIVE' | 'INACTIVE' | 'REJECTED' | 'SUSPENDED'
 
 /** Computed by the backend for the current user, role and company status. The UI shows exactly these. */
 export type CompanyAction =
@@ -15,6 +15,8 @@ export type CompanyAction =
   | 'ADD_USER'
   | 'VIEW_ASSESSMENTS'
   | 'VIEW_FINANCIAL'
+  | 'SUSPEND'
+  | 'LIFT_SUSPENSION'
 
 export interface CompanyProfile {
   name: string
@@ -95,6 +97,8 @@ export interface Company {
   reviewComment?: string | null
   /** ERGO only: what is still needed before the company can be sent for approval (client question 15). */
   missing?: string[]
+  /** ERGO only: why ERGO Management suspended it, while it is suspended. */
+  suspensionReason?: string | null
 }
 
 export interface CompanyFilter {
@@ -114,6 +118,7 @@ export const STATUS_COLORS: Record<CompanyStatus, 'default' | 'success' | 'warni
   ACTIVE: 'success',
   INACTIVE: 'default',
   REJECTED: 'error',
+  SUSPENDED: 'error',
 }
 
 export const STATUS_LABELS: Record<CompanyStatus, string> = {
@@ -123,6 +128,7 @@ export const STATUS_LABELS: Record<CompanyStatus, string> = {
   ACTIVE: 'Active',
   INACTIVE: 'Inactive',
   REJECTED: 'Rejected',
+  SUSPENDED: 'Suspended',
 }
 
 const companiesApi = api.enhanceEndpoints({ addTagTypes: ['Company', 'User'] }).injectEndpoints({
@@ -162,6 +168,11 @@ const companiesApi = api.enhanceEndpoints({ addTagTypes: ['Company', 'User'] }).
       query: (id) => ({ url: `/companies/${id}/send-for-approval`, method: 'POST' }),
       invalidatesTags: ['Company'],
     }),
+    // ERGO Management, always with a reason (client question 18)
+    suspendCompany: build.mutation<Company, { id: number; lift: boolean; reason: string }>({
+      query: ({ id, lift, reason }) => ({ url: `/companies/${id}/${lift ? 'lift-suspension' : 'suspend'}`, method: 'POST', body: { reason } }),
+      invalidatesTags: ['Company'],
+    }),
     setCompanyActive: build.mutation<Company, { id: number; active: boolean }>({
       query: ({ id, active }) => ({ url: `/companies/${id}/active`, method: 'PUT', body: { active } }),
       invalidatesTags: ['Company'],
@@ -179,4 +190,5 @@ export const {
   useReviewCompanyMutation,
   useSendCompanyForApprovalMutation,
   useSetCompanyActiveMutation,
+  useSuspendCompanyMutation,
 } = companiesApi

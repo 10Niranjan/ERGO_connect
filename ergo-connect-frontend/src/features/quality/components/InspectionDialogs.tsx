@@ -40,7 +40,7 @@ export function InspectionUpdateDialog({ mode, inspection, onClose }: { mode: 'e
   // can never be reassigned by a later edit (InspectionService.applyUpdate) - the pickers below are locked for those.
   const companiesLocked = inspection.linkedModule === 'NPD' || inspection.linkedModule === 'OFP'
   const { data: companies = [] } = useCompaniesQuery(undefined, { skip: ergo === null })
-  const active = companies.filter((c) => c.status === 'ACTIVE')
+  const active = companies.filter((c) => c.status === 'ACTIVE' || c.status === 'SUSPENDED') // running work goes on (D8)
   const [edit, editing] = useEditInspectionMutation()
   const [submit, submitting] = useSubmitInspectionMutation()
   const running = mode === 'edit' ? editing : submitting

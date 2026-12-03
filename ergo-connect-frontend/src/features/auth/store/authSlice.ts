@@ -66,6 +66,8 @@ export interface Session {
     companyName: string
     companyType: CompanyType
     twoFactorEnabled: boolean
+    /** Hides buttons that start new work; the server refuses that work anyway. Absent on an older stored session. */
+    companySuspended?: boolean
   }
   /** One role at a time; switching issues a new token. */
   activeRole: Role
