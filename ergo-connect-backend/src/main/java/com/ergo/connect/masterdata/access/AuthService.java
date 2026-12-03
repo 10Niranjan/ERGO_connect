@@ -84,6 +84,8 @@ public class AuthService {
 
 	private final LoginAsRateLimiter loginAsRateLimiter;
 
+	private final ManagementAlerts alerts;
+
 	private final ChangePasswordRateLimiter changePasswordRateLimiter;
 
 	private final PasswordResetTokenStore resetTokens;
@@ -150,7 +152,7 @@ public class AuthService {
 
 	AuthService(UserRepository users, CompanyRepository companies, SessionStore sessions, RoleCatalog roleCatalog,
 			PasswordEncoder passwordEncoder, AccessTokens accessTokens, LoginRateLimiter rateLimiter,
-			LoginAsRateLimiter loginAsRateLimiter,
+			LoginAsRateLimiter loginAsRateLimiter, ManagementAlerts alerts,
 			ChangePasswordRateLimiter changePasswordRateLimiter, PasswordResetTokenStore resetTokens,
 			ForgotPasswordRateLimiter forgotPasswordRateLimiter, PasswordResetRequestHandler resetRequestHandler,
 			PasswordResetMailer mailer, OtpCodeStore otpCodes, OtpRateLimiter otpRateLimiter, AuditLogService audit,
@@ -163,6 +165,7 @@ public class AuthService {
 		this.accessTokens = accessTokens;
 		this.rateLimiter = rateLimiter;
 		this.loginAsRateLimiter = loginAsRateLimiter;
+		this.alerts = alerts;
 		this.changePasswordRateLimiter = changePasswordRateLimiter;
 		this.resetTokens = resetTokens;
 		this.forgotPasswordRateLimiter = forgotPasswordRateLimiter;
@@ -422,11 +425,28 @@ public class AuthService {
 		for (long replaced : sessions.revokeShadowsOf(admin.id)) { // one view at a time: the open one ends
 			auditEnded(admin, replaced, "REPLACED");
 		}
+		// owner's decision 2026-12-03: viewing a Manager is announced like a change to their account. Before the session
+		// exists, so a failure here leaves no view behind; the mails leave only after the commit.
+		alerts.tell(target, ManagementAlerts.isManager(target), "viewed through \"Login as\" (reason: " + quoted(why) + ")",
+				alerts.witnesses(target));
 		SessionStore.NewSession session = sessions.createShadow(target.id, role, ends, ip, admin.id, me.sessionId(), why);
 		audit.reason(why);
 		audit.record(User.class, target.id, "IMPERSONATION_STARTED", null, null, null); // actor: the admin
 		return LoginResult.ofSession(response(target, company, role, session.id(), admin.id), session.token(),
 				Duration.between(now, ends));
+	}
+
+	/**
+	 * The admin's reason inside an alert: one line, in quotes it cannot close, and at most 200 characters (cut between
+	 * characters, never inside one) so the admin's name after it survives the notification's length limit. The audit
+	 * keeps it whole.
+	 */
+	private static String quoted(String reason) {
+		String shown = ManagementAlerts.oneLine(reason).replace('"', '\'');
+		if (shown.codePointCount(0, shown.length()) > 200) {
+			shown = shown.substring(0, shown.offsetByCodePoints(0, 200)) + "...";
+		}
+		return '"' + shown + '"';
 	}
 
 	/** Leaves a "Login as" session (called with the shadow token); the admin's own session carries on. */
@@ -460,6 +480,13 @@ public class AuthService {
 		}
 		if (!sessions.setRole(me.sessionId(), me.userId(), role)) {
 			throw ApiException.unauthorized(SESSION_EXPIRED);
+		}
+		if (me.impersonated() && role == Role.ERGO_MANAGEMENT) { // also when the role was granted after the view began
+			User admin = users.findById(me.impersonatorId()).orElseThrow();
+			CurrentUser.runAs(new CurrentUser(admin.id, admin.companyId, CompanyType.ERGO, Role.ERGO_ADMIN, 0L), () -> {
+				alerts.tell(user, true, "viewed in the ERGO Management role through \"Login as\"", alerts.witnesses(user));
+				return null;
+			});
 		}
 		return response(user, companyOf(user), role, me.sessionId(), me.impersonatorId());
 	}

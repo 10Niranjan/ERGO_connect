@@ -119,7 +119,7 @@ class PasswordResetMailer {
 			log.warn("No MailSender configured - could not notify {}: {}", toEmail, what);
 			return;
 		}
-		send(toEmail, "A Management account was changed in ERGO Connect", """
+		send(toEmail, "A Management account was changed or viewed in ERGO Connect", """
 				%s
 
 				Everybody in ERGO Management is told about this. If it was not expected, ask the ERGO Admin named above.""".formatted(what));

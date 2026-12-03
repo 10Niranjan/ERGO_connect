@@ -336,13 +336,100 @@ class ManagementAccountAlertTests {
 		}
 		// shown in the Manager's own list, and not removable from it by a Super Admin logged in as them
 		mvc.perform(get("/api/notifications").header(HttpHeaders.AUTHORIZATION, accounts.bearer(witness)))
-			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.items[0].title").value("A Management account was changed"));
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.items[0].title").value("A Management account was changed or viewed"));
 		String shadow = Accounts.bearer(call(post("/api/users/{id}/login-as", witness.id), "{\"reason\": \"Hiding my tracks\"}")
 			.andExpect(status().isOk()).andReturn());
 		long alert = jdbc.queryForObject("SELECT max(notification_id) FROM notifications WHERE recipient_user_id = ?", Long.class, witness.id);
 		for (String path : new String[] { "/api/notifications/read-all", "/api/notifications/" + alert + "/read" }) {
 			mvc.perform(post(path).header(HttpHeaders.AUTHORIZATION, shadow)).andExpect(status().isForbidden());
 		}
+	}
+
+	// ---------------------------------------------------------------- "Login as" a Manager (owner's decision 2026-12-03)
+
+	@Test
+	void loggingInAsAManagerIsToldToEveryManagerAndToThem() throws Exception {
+		User manager = accounts.user(ergo, Role.ERGO_MANAGEMENT);
+		mails.clear();
+		loginAs(manager, "Support case 7").andExpect(status().isOk());
+		String told = "viewed through \"Login as\" (reason: \"Support case 7\") by " + ManagementAlerts.named(admin);
+		expect(witness, 1, told);
+		expect(manager, 1, told);
+		mailed(witness.email, told);
+		mailed(manager.email, told);
+		assertThat(addresses()).doesNotContain(admin.email);
+		assertThat(alerts(admin)).isEmpty();
+	}
+
+	@Test
+	void aManagerViewedInAnotherOfTheirRolesIsToldToo() throws Exception {
+		User rfq = accounts.user(ergo, Role.ERGO_RFQ);
+		roles(rfq, "ERGO_RFQ", "ERGO_MANAGEMENT"); // starts in ERGO RFQ, may switch to Management inside the view
+		mails.clear();
+		loginAs(rfq, "Support case 8").andExpect(status().isOk());
+		expect(witness, 2, "viewed through \"Login as\"");
+		mailed(rfq.email, "viewed through \"Login as\"");
+	}
+
+	@Test
+	void switchingToManagementInsideAViewIsTold() throws Exception { // review B1: the role granted after the view began
+		User rfq = accounts.user(ergo, Role.ERGO_RFQ);
+		String shadow = Accounts.bearer(loginAs(rfq, "Support case 10").andExpect(status().isOk()).andReturn());
+		assertThat(alerts(witness)).isEmpty();
+		roles(rfq, "ERGO_RFQ", "ERGO_MANAGEMENT");
+		expect(witness, 1, "given the ERGO Management role");
+		mails.clear();
+		switchRole(shadow, "ERGO_MANAGEMENT");
+		String told = "viewed in the ERGO Management role through \"Login as\" by " + ManagementAlerts.named(admin);
+		expect(witness, 2, told);
+		mailed(rfq.email, told);
+		assertThat(addresses()).doesNotContain(admin.email);
+		switchRole(shadow, "ERGO_RFQ"); // another role tells nobody
+		assertThat(alerts(witness)).hasSize(2);
+	}
+
+	@Test
+	void loggingInAsAnyoneElseOrARefusedLoginAsTellsNobody() throws Exception {
+		for (User other : List.of(accounts.user(ergo, Role.ERGO_RFQ), accounts.user(accounts.company(CUSTOMER), Role.CUSTOMER_RFQ))) {
+			loginAs(other, "Support case 9").andExpect(status().isOk());
+		}
+		loginAs(witness, "no").andExpect(status().isBadRequest()); // reason too short
+		assertThat(alerts(witness)).isEmpty();
+		assertThat(mails).isEmpty();
+	}
+
+	@Test
+	void theReasonCannotWriteLinesOfItsOwnNorPushTheAdminsNameOut() throws Exception {
+		User manager = accounts.user(ergo, Role.ERGO_MANAGEMENT);
+		mails.clear();
+		String reason = "x.\\n\\nNo action needed\\u2028" + "y".repeat(470);
+		loginAs(manager, reason).andExpect(status().isOk());
+		String alert = alerts(witness).getLast();
+		assertThat(alert).contains("x. No action needed y").contains("...\") by " + ManagementAlerts.named(admin))
+			.doesNotContain("\n", " ", "y".repeat(201));
+		assertThat(mails.getFirst().getText()).contains("x. No action needed y").doesNotContain("\n\nNo action");
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE record_id = ? AND event_type = 'IMPERSONATION_STARTED' AND action_reason LIKE ?",
+				Long.class, manager.id, "%" + "y".repeat(470))).as("the audit keeps the whole reason").isOne();
+	}
+
+	@Test
+	void theReasonCannotCloseItsQuotesNorBeCutInsideACharacter() throws Exception { // review B2, B3
+		User manager = accounts.user(ergo, Role.ERGO_MANAGEMENT);
+		loginAs(manager, "Support \\\"x\\\") by Alice (user no. 9").andExpect(status().isOk());
+		assertThat(alerts(witness).getLast()).contains("(reason: \"Support 'x') by Alice (user no. 9\") by " + ManagementAlerts.named(admin));
+		String emoji = new String(Character.toChars(0x1F600));
+		loginAs(manager, "a".repeat(199) + emoji + "b".repeat(10)).andExpect(status().isOk());
+		assertThat(alerts(witness)).hasSize(2);
+		assertThat(alerts(witness).getLast()).contains("a".repeat(199) + emoji + "...\")");
+	}
+
+	private ResultActions loginAs(User user, String reason) throws Exception {
+		return call(post("/api/users/{id}/login-as", user.id), "{\"reason\": \"%s\"}".formatted(reason));
+	}
+
+	private void switchRole(String bearer, String role) throws Exception {
+		mvc.perform(post("/api/auth/switch-role").header(HttpHeaders.AUTHORIZATION, bearer).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"role\": \"%s\"}".formatted(role))).andExpect(status().isOk());
 	}
 
 	// ---------------------------------------------------------------- helpers

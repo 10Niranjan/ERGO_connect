@@ -135,7 +135,7 @@ final class NotificationCatalog {
 
 		// Accounts (ERGO staff only; the publisher addresses Management and the person concerned)
 		put(NotificationKind.MANAGEMENT_ACCOUNT_CHANGED, ACTION_REQUIRED, EnumSet.of(ERGO),
-				"A Management account was changed", null);
+				"A Management account was changed or viewed", null);
 
 		// Scheduled reminders
 		put(NotificationKind.OVERDUE_ACTIVITY, OVERDUE_REMINDER, EnumSet.of(ERGO, CUSTOMER, SUPPLIER),

@@ -4,7 +4,6 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.EnumSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -13,17 +12,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.transaction.support.TransactionSynchronization;
 
 import com.ergo.connect.common.audit.AuditLogService;
-import com.ergo.connect.common.event.NotificationKind;
-import com.ergo.connect.common.event.Notifier;
-import com.ergo.connect.common.event.Recipients;
 import com.ergo.connect.common.exception.ApiException;
 import com.ergo.connect.common.security.CompanyType;
 import com.ergo.connect.common.security.CurrentUser;
@@ -48,8 +40,6 @@ public class UserAdminService {
 
 	private static final SecureRandom RANDOM = new SecureRandom();
 
-	private static final Logger log = LoggerFactory.getLogger(UserAdminService.class);
-
 	private final UserRepository users;
 
 	private final CompanyRepository companies;
@@ -66,13 +56,11 @@ public class UserAdminService {
 
 	private final OtpCodeStore otpCodes;
 
-	private final Notifier notifier;
-
-	private final PasswordResetMailer mailer;
+	private final ManagementAlerts alerts;
 
 	UserAdminService(UserRepository users, CompanyRepository companies, SessionStore sessions, RoleCatalog roleCatalog,
 			PasswordEncoder passwordEncoder, AuditLogService audit, PasswordResetTokenStore resetTokens,
-			OtpCodeStore otpCodes, Notifier notifier, PasswordResetMailer mailer) {
+			OtpCodeStore otpCodes, ManagementAlerts alerts) {
 		this.users = users;
 		this.companies = companies;
 		this.sessions = sessions;
@@ -81,8 +69,7 @@ public class UserAdminService {
 		this.audit = audit;
 		this.resetTokens = resetTokens;
 		this.otpCodes = otpCodes;
-		this.notifier = notifier;
-		this.mailer = mailer;
+		this.alerts = alerts;
 	}
 
 	@Transactional(readOnly = true)
@@ -140,13 +127,13 @@ public class UserAdminService {
 		user.defaultRole = defaultRole;
 		boolean mandatoryTwoFactor = request.roles().contains(Role.ERGO_ADMIN); // mandatory for ERGO Admin (ARCHITECTURE.md §8)
 		user.twoFactorEnabled = mandatoryTwoFactor;
-		Set<String> witnesses = witnesses(user);
+		Set<String> witnesses = alerts.witnesses(user);
 		users.save(user);
 		request.roles().forEach(role -> audit.record(User.class, user.id, "ROLE_ADDED", "roles", null, role.name()));
 		if (mandatoryTwoFactor) {
 			audit.record(User.class, user.id, "TWO_FACTOR_ENABLED", null, null, null);
 		}
-		tellManagement(user, isManager(user), "account created with the ERGO Management role", witnesses);
+		alerts.tell(user, ManagementAlerts.isManager(user), "account created with the ERGO Management role", witnesses);
 		return new CreatedUserResponse(toResponse(user, company), temporaryPassword);
 	}
 
@@ -156,14 +143,14 @@ public class UserAdminService {
 		if (emailChanged) {
 			requireUniqueEmail(request.email());
 		}
-		Set<String> witnesses = witnesses(user);
+		Set<String> witnesses = alerts.witnesses(user);
 		apply(user, request.firstName(), request.lastName(), request.email(), request.mobile());
 		if (emailChanged) {
 			// a link or code already mailed to the old address must not still work once it no longer belongs to
 			// this user (Phase 8f security review finding; same reasoning for OTP codes in Phase 8g)
 			resetTokens.invalidateAllFor(user.id);
 			otpCodes.invalidateAllFor(user.id);
-			tellManagement(user, isManager(user), "sign-in email changed", witnesses);
+			alerts.tell(user, ManagementAlerts.isManager(user), "sign-in email changed", witnesses);
 		}
 		return toResponse(user, companyOf(user));
 	}
@@ -174,8 +161,8 @@ public class UserAdminService {
 		if (isSelf(user) && !request.roles().contains(Role.ERGO_ADMIN)) {
 			throw ApiException.unprocessable("You cannot remove your own ERGO Admin role");
 		}
-		boolean wasManager = isManager(user);
-		Set<String> witnesses = witnesses(user);
+		boolean wasManager = ManagementAlerts.isManager(user);
+		Set<String> witnesses = alerts.witnesses(user);
 		for (Role role : user.roles) {
 			if (!request.roles().contains(role)) {
 				audit.record(User.class, user.id, "ROLE_REMOVED", "roles", role.name(), null);
@@ -189,7 +176,7 @@ public class UserAdminService {
 		user.roles.retainAll(request.roles());
 		user.roles.addAll(request.roles());
 		user.defaultRole = defaultRole;
-		tellManagement(user, wasManager != isManager(user),
+		alerts.tell(user, wasManager != ManagementAlerts.isManager(user),
 				wasManager ? "ERGO Management role removed" : "given the ERGO Management role", witnesses);
 		if (request.roles().contains(Role.ERGO_ADMIN) && !user.twoFactorEnabled) {
 			// mandatory for ERGO Admin (ARCHITECTURE.md §8, Phase 8g) - granted here, not just at creation
@@ -204,8 +191,8 @@ public class UserAdminService {
 		if (!active && isSelf(user)) {
 			throw ApiException.unprocessable("You cannot deactivate your own account");
 		}
-		tellManagement(user, isManager(user) && user.active != active, active ? "account reactivated" : "account deactivated",
-				witnesses(user));
+		alerts.tell(user, ManagementAlerts.isManager(user) && user.active != active, active ? "account reactivated" : "account deactivated",
+				alerts.witnesses(user));
 		user.active = active;
 		if (!active) {
 			sessions.revokeAll(user.id, null);
@@ -225,7 +212,7 @@ public class UserAdminService {
 		if (isSelf(user)) {
 			throw ApiException.unprocessable("You cannot delete your own account");
 		}
-		Set<String> witnesses = witnesses(user);
+		Set<String> witnesses = alerts.witnesses(user);
 		audit.reason(reason.trim());
 		user.active = false;
 		user.deletedAt = Instant.now();
@@ -234,7 +221,7 @@ public class UserAdminService {
 		resetTokens.invalidateAllFor(user.id);
 		otpCodes.invalidateAllFor(user.id);
 		audit.record(User.class, user.id, "USER_DELETED", null, null, null);
-		tellManagement(user, isManager(user), "account deleted", witnesses);
+		alerts.tell(user, ManagementAlerts.isManager(user), "account deleted", witnesses);
 	}
 
 	/** SRS §12.13.1 "password reset trigger": a one-time password the admin hands over; the user must change it. */
@@ -247,7 +234,7 @@ public class UserAdminService {
 		user.lockedUntil = null;
 		resetTokens.invalidateAllFor(user.id); // this reset supersedes any self-service link still outstanding
 		sessions.revokeAll(user.id, null);
-		tellManagement(user, isManager(user), "password reset", witnesses(user));
+		alerts.tell(user, ManagementAlerts.isManager(user), "password reset", alerts.witnesses(user));
 		return new TemporaryPasswordResponse(temporaryPassword);
 	}
 
@@ -275,67 +262,6 @@ public class UserAdminService {
 		user.accountIds.retainAll(customerIds);
 		user.accountIds.addAll(customerIds);
 		return toResponse(user, company);
-	}
-
-	private static boolean isManager(User user) {
-		return user.roles.contains(Role.ERGO_MANAGEMENT);
-	}
-
-	/**
-	 * Who must hear of a change to a Management account, as the accounts are BEFORE it: the person concerned at the
-	 * address they have now, and every Manager - also the deactivated ones when no other is left. Worked out before the
-	 * change, or an Admin could first deactivate, remove or re-address everybody who would be told.
-	 */
-	private Set<String> witnesses(User concerned) {
-		long actor = CurrentUser.get().userId();
-		List<User> managers = users.findHolding(Role.ERGO_MANAGEMENT).stream().filter(u -> u.id != actor).toList();
-		boolean anyActive = managers.stream().anyMatch(u -> u.active);
-		Set<String> addresses = managers.stream()
-			.filter(u -> u.active || !anyActive)
-			.map(u -> u.email)
-			.collect(Collectors.toCollection(LinkedHashSet::new));
-		if (concerned.id == null || concerned.id != actor) {
-			addresses.add(concerned.email);
-		}
-		return addresses;
-	}
-
-	/**
-	 * An ERGO Admin administers accounts and could so reach what only Management may see (confirmation C1). Nothing is
-	 * blocked, but every Manager, and the person concerned, is told (owner's decision 2026-12-01): in the app, and by
-	 * email because somebody just locked out cannot read the app. The accounts are named by number as well: an Admin can
-	 * rename them. Mails go out after the commit and never undo the change.
-	 */
-	private void tellManagement(User user, boolean concernsManagement, String what, Set<String> witnesses) {
-		if (!concernsManagement) {
-			return;
-		}
-		String did = what + " by " + users.findById(CurrentUser.get().userId()).map(UserAdminService::named).orElse("the system");
-		notifier.send(NotificationKind.MANAGEMENT_ACCOUNT_CHANGED, "company", user.companyId, did, named(user),
-				Recipients.ergo(Role.ERGO_MANAGEMENT).and(Recipients.users(Set.of(user.id))));
-		String text = named(user) + ": " + did + ".";
-		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-
-			@Override
-			public void afterCommit() {
-				for (String address : witnesses) { // one failing address must not keep the others from hearing of it
-					try {
-						mailer.sendManagementAccountNotice(address, text);
-					}
-					catch (RuntimeException e) {
-						log.error("Could not tell {} about a Management account change", address, e);
-					}
-				}
-			}
-
-		});
-	}
-
-	private static String named(User user) {
-		// a name with line breaks of its own (ASCII or Unicode), or invisible format characters, could write lines into the
-		// alert that look like ours
-		return (user.firstName + " " + user.lastName).replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]+", " ").strip()
-				+ " (user no. " + user.id + ")";
 	}
 
 	private User visible(long id) {
