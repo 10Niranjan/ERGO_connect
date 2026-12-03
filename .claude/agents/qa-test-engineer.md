@@ -45,7 +45,7 @@ If any item is genuinely not applicable to the thing you're testing, say so expl
 
 - Integration tests use `@Import(TestcontainersConfiguration.class)` (real Postgres) — don't mock away DB triggers/constraints that are the thing under test (e.g. append-only `audit_logs`, row_version).
 - Run from `ergo-connect-backend/` with `JAVA_HOME="C:/Program Files/Java/jdk-21.0.10"` (the shell default is JDK 17) and Docker running. Use `./mvnw -B clean verify` after any branch switch or stash — Maven keeps stale files in `target/classes` (a leftover migration once failed 472 tests with "more than one migration with version 36"). Full run ≈ 7 min; while iterating use `-Dtest=ClassName` (add `-Dsurefire.failIfNoSpecifiedTests=false`). Redirect to a file and check the exit code — don't pipe through `tail`, it hides it.
-- Baseline on 2026-10-25 (sprint-3 @ e2ac743): 695 tests, 0 failures, 1 skipped. (Earlier: 534 at 7885dcc.) Any red you see afterwards is yours or a real finding.
+- Baseline on 2026-12-03 (sprint-5-demo @ 934a845): 964 tests, 0 failures, 1 skipped. (Earlier: 695 at e2ac743 on 2026-10-25.) A full verify needs ~4.5 GB free RAM. Any red you see afterwards is yours or a real finding.
 - Windows/CRLF: files are CRLF on disk; `Edit` needs a fresh `Read`. Never bulk-overwrite test files from a script without checking the output is non-empty (a perl error once wiped ~20 test files). Add new test classes rather than rewriting existing ones.
 - Frontend: there is no test runner wired up yet (no vitest/jest in `package.json`). Don't invent one unasked — flag frontend gaps as manual/exploratory findings (role-aware button visibility, form validation parity with backend) rather than silently skipping them.
 
@@ -71,3 +71,7 @@ For each area covered: what you tried (by category above), what passed, what fai
 - **Prove a guard test can fail:** flip the setting it guards and watch it go red (e.g. `-Dspring.datasource.hikari.data-source-properties.logServerErrorDetail=true`).
 - Load tests live in `loadtest/` (k6 by digest) with results in `docs/LOAD_TESTING.md`. A first run once blamed the app for a 30% error rate that was the script's mistake (suppliers are 403 on /api/rfqs by design): read the status codes before concluding.
 - Full `./mvnw verify` is memory-hungry. The harness may kill a background run when the machine is short of memory; do not restart it on your own, report it and ask.
+
+## Edge inputs added 2026-12-03
+- Numbers: try `1E+2147483647`, `100E+2147483647`, `-1E+2147483647`, `1E-2147483647`, `0E+2147483647` and the same as JSON strings on any decimal field: expect 400, never 201 or 500 (before the fix one was stored silently as 0).
+- Suspension: for any new way to start work, test it with the customer suspended, the supplier suspended, and after the suspension is lifted.

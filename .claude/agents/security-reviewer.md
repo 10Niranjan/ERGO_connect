@@ -36,3 +36,9 @@ Findings ranked **Critical / High / Medium / Low**. Each finding gives `file:lin
 17. **Infra:** locks are management-plane only; child resources (firewall rules) inherit them; a restore lands on a NEW server, so look for drift and for parameters that live only in someone's memory; create-time-only settings; data deleted with its backups.
 18. **Compression and caching changes:** check for compression-oracle risk against how the API authenticates and what responses reflect.
 19. **Second pass is not optional after fixes:** in Phase 8n the first round of fixes introduced two new High findings (an invalid freeze command, a cleanup that would have destroyed recent work).
+
+## Checks added 2026-12-03 (registration, suspension, Admin alerts)
+20. **Suspension:** a new way to start work (create, clone, submit, distribute, quote, PO, order) that does not call `Directory.requireOpenForNewWork`, or a button for it that does not follow the same check; a customer must never learn that a SUPPLIER is suspended, nor anyone the suspension reason (ERGO only).
+21. **Numbers:** a `BigDecimal` request field without `@Digits`; any number path that bypasses Spring's JSON mapper (query params, imports). Hibernate's `@Digits` overflows on exponents like 1E+2147483647 and `stripTrailingZeros()` overflows too; `JsonNumbersConfig` is the guard.
+22. **Admin reach into Management (confirmation C1, option A):** anything an ERGO Admin can do to a Management account or session (role, password, email, deactivate, delete, "Login as", switching role inside a view) must alert Management via `ManagementAlerts`; check the addresses are computed before the change and that the actor is named by user number.
+23. **Review the fixes, not just the diff:** on 2026-12-03 the first fix for absurd decimals could itself throw on 100E+2147483647; it was caught only because the fix was reviewed again.

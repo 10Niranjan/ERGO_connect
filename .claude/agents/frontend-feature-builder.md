@@ -36,3 +36,7 @@ From `ergo-connect-frontend/`: `npm run lint && npm run build` must pass. Report
 - **Lists are server-paged:** `RfqListPage` is the pattern (TablePagination, 300 ms debounced search, status filter from a static per-audience list, fall back to the last page when the current one empties). Never fetch a whole list. Dashboard sections take `items`, `total` and `viewAll` and show "Showing the N that need attention first, of M" with a View all link.
 - Wording shared between sample projects and OFP production projects says "ERGO", not "ERGO NPD".
 - Checks: `npx tsc -b`, `npm run lint` and `npm run build` must all pass. nginx now gzips API JSON and the bundle.
+
+## Conventions added 2026-12-03 (registration and suspension)
+- A company can be `SUSPENDED` (badge with the reason for ERGO only; Suspend/Lift buttons for ERGO Management via the record's `actions`). Buttons that start new work come from the record's server `actions`; where a page has no record (the "New RFQ" button), also hide it when `session.user.companySuspended` is true. Hiding is convenience only; the server refuses anyway.
+- Company pickers for running work (quality inspections, NCRs) include SUSPENDED companies; pickers that start new work do not.
