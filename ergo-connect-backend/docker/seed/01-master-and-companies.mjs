@@ -63,13 +63,35 @@ const MOBILES = {
   'planner@precision.dev': '+91 98250 30017', 'qa@precision.dev': '+91 98250 30018', 'lead@precision.dev': '+91 98250 30019', 'management@acme.dev': '+91 98220 20020',
 }
 
-// Every contact role needs a responsible person before a company can be sent for approval; the demo names the main
-// contact for all five.
-const CONTACTS = { mainContactRoles: ['COMMERCIAL', 'QUALITY', 'ACCOUNTS', 'LOGISTICS', 'MANAGEMENT'], contacts: [] }
+// Every contact role needs one responsible person before a company can be sent for approval (decision D2). The main
+// contact holds the roles nobody else does; Acme and Precision name their own people for quality and logistics.
+const CONTACT_ROLES = ['COMMERCIAL', 'QUALITY', 'ACCOUNTS', 'LOGISTICS', 'MANAGEMENT']
+const EXTRA_CONTACTS = {
+  2: [{ name: 'Amit Verma', jobTitle: 'Quality Manager', email: 'quality@acme.dev', phone: '+91 98220 20014', roles: ['QUALITY'] },
+    { name: 'Neha Kulkarni', jobTitle: 'Logistics Lead', email: 'logistics@acme.dev', phone: '+91 98220 20013', roles: ['LOGISTICS'] }],
+  4: [{ name: 'Lakshmi Menon', jobTitle: 'Head of Quality', email: 'qa@precision.dev', phone: '+91 98250 30018', roles: ['QUALITY'] },
+    { name: 'Prakash Jadhav', jobTitle: 'Production Planner', email: 'planner@precision.dev', phone: '+91 98250 30017', roles: ['LOGISTICS'] }],
+}
 
 async function nameContacts(label, who, id) {
-  const { version } = await get(who, `/companies/${id}/contacts`)
-  await attempt(`contacts ${label}`, who, 'PUT', `/companies/${id}/contacts`, { ...CONTACTS, version })
+  const { version, contacts } = await get(who, `/companies/${id}/contacts`)
+  if (contacts.length) return // a save replaces the whole list: a second run leaves it as it is
+  const extra = EXTRA_CONTACTS[id] ?? []
+  const named = new Set(extra.flatMap((c) => c.roles))
+  await attempt(`contacts ${label}`, who, 'PUT', `/companies/${id}/contacts`,
+    { version, mainContactRoles: CONTACT_ROLES.filter((r) => !named.has(r)), contacts: extra })
+}
+
+// ERGO Quality's audit report: a supplier needs one before it can be sent for approval (client question 14). The two
+// suppliers from before the rule get one too, so no demo supplier shows "Still needed: audit report".
+async function auditReport(company) {
+  if ((await get('quality', `/companies/${company.id}/assessments`)).items.length) return
+  const audit = { assessmentDate: monthsAgo(1), auditType: 'ON_SITE', auditor: 'Kiran Kumar (ERGO Quality)', recommendation: 'APPROVE',
+    findings: 'Process capability and calibration records reviewed on site. Minor finding: gauge labels incomplete; corrective action agreed.' }
+  await upload('quality', `/companies/${company.id}/assessments`, { content: `%PDF-1.4
+% ${company.profile.name} audit report
+`, name: `${company.profile.name.toLowerCase().replaceAll(' ', '-')}-audit-report.pdf`, type: 'application/pdf' },
+    { assessment: new Blob([JSON.stringify(audit)], { type: 'application/json' }) })
 }
 
 // Process, Quality and Compliance items (client items 22-40): what a company needs before it can be sent for approval.
@@ -162,6 +184,7 @@ export async function run() {
     await nameContacts(c.code, 'admin', c.id)
     await register(c.code, 'admin', { ...c, profile })
     if (c.id <= 5) await financial(c.code, 'mgmt', { ...c, profile }) // the demo companies from before have no registrant
+    if (c.type === 'SUPPLIER') await auditReport({ ...c, profile })
   }
   // New companies get automatic numbers (CUS-00001 / SUP-00001), so they are found again by name. Each starts as a
   // draft, is sent for approval and (when nc.approve) approved by ERGO Management, the only approver.
@@ -173,15 +196,7 @@ export async function run() {
     await nameContacts(nc.code, actor, created.id)
     await register(nc.code, actor, created)
     await financial(nc.code, actor, created)
-    // a supplier needs an audit report from ERGO Quality before it can be sent for approval (client question 14)
-    if (nc.type === 'SUPPLIER') {
-      const audit = { assessmentDate: monthsAgo(1), auditType: 'ON_SITE', auditor: 'Kiran Kumar (ERGO Quality)', recommendation: 'APPROVE',
-        findings: 'Process capability and calibration records reviewed on site. Minor finding: gauge labels incomplete; corrective action agreed.' }
-      await upload('quality', `/companies/${created.id}/assessments`, { content: `%PDF-1.4
-% ${nc.profile.name} audit report
-`, name: `${nc.code.toLowerCase()}-audit-report.pdf`, type: 'application/pdf' },
-        { assessment: new Blob([JSON.stringify(audit)], { type: 'application/json' }) })
-    }
+    if (nc.type === 'SUPPLIER') await auditReport(created)
     const sent = await attempt(`send ${nc.code} for approval`, actor, 'POST', `/companies/${created.id}/send-for-approval`)
     if (sent && nc.approve) await attempt(`approve ${nc.code}`, 'mgmt', 'POST', `/companies/${created.id}/approve`, { comment: 'Vendor audit completed, approved.' })
   }

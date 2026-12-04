@@ -67,9 +67,9 @@
 <body>
 
 <h1>ERGO Connect</h1>
-<div class="sub">Detailed process flow: every profile, every login, every step from the customer's RFQ to the delivered order<br>Prepared for the client, 23 November 2026 (includes the revised RFQ and multi-supplier quotation process)</div>
+<div class="sub">Detailed process flow: every profile, every login, every step from the customer's RFQ to the delivered order<br>Prepared for the client, 23 November 2026; updated 4 December 2026 (adds the company registration tabs and company suspension, sections 3.5 and 3.6)</div>
 
-<div class="box"><b>How to read this document.</b> Section 1 gives the big picture. Section 2 introduces all 17 profiles (roles). Section 3 explains every way of signing in. Sections 4 to 6 follow one part through the process, step by step, with who does what, which screen is used, what is checked and where work goes back when something is not accepted. Section 7 covers quality, section 8 the supporting functions (documents, comments, notifications, dashboards, administration). Sections 9 to 11 are quick reference tables, and section 12 is a demonstration script.</div>
+<div class="box"><b>How to read this document.</b> Section 1 gives the big picture. Section 2 introduces all 17 profiles (roles). Section 3 explains how companies are registered, approved and suspended, and every way of signing in. Sections 4 to 6 follow one part through the process, step by step, with who does what, which screen is used, what is checked and where work goes back when something is not accepted. Section 7 covers quality, section 8 the supporting functions (documents, comments, notifications, dashboards, administration). Sections 9 to 11 are quick reference tables, and section 12 is a demonstration script.</div>
 
 <h2>1. The big picture</h2>
 <p>ERGO Connect is one web platform where <b>ERGO</b>, its <b>customers</b> (who need parts) and its <b>suppliers</b> (who make parts) work together, from the first request for a price to the delivered and closed order. Everyone signs in to the same system, but each person sees only what belongs to their own company and their own job.</p>
@@ -117,13 +117,13 @@
 <h3>2.1 ERGO profiles</h3>
 <table>
 <tr><th style="width:13%">Profile</th><th style="width:30%">Main work on the platform</th><th style="width:30%">Typical screens (menu)</th><th>Cannot / limits</th></tr>
-<tr><td><b>ERGO Admin</b></td><td>Creates users, sets roles, registers customers and suppliers (as drafts, which it sends for approval), edits them, maintains master data, changes the permission table, theme and branding. Can open the system as another user for support ("Login as").</td><td>Users, Customers &amp; suppliers, Master data, Permission Management, Theme &amp; Branding; read-only view of the work modules</td><td>Does not approve companies or take part in other approvals. In "Login as" it cannot approve or change passwords.</td></tr>
-<tr><td><b>ERGO Management</b></td><td>Follows the whole business on the management dashboard and can act and approve in every module. <b>Alone approves, rejects or asks for more information</b> on every new customer and supplier. Covers customers that have no KAM.</td><td>Dashboard, RFQs, NPD, Orders, Quality, Customers &amp; suppliers</td><td>Does not manage users or permissions (that is Admin).</td></tr>
+<tr><td><b>ERGO Admin</b></td><td>Creates users, sets roles, registers customers and suppliers (as drafts, which it sends for approval), edits them, maintains master data, changes the permission table, theme and branding. Can open the system as another user for support ("Login as").</td><td>Users, Customers &amp; suppliers, Master data, Permission Management, Theme &amp; Branding; read-only view of the work modules</td><td>Does not approve or suspend companies or take part in other approvals. In "Login as" it cannot approve or change passwords. ERGO Management is told (in the app and by email) whenever the Admin changes a Management account or uses "Login as" on a Manager.</td></tr>
+<tr><td><b>ERGO Management</b></td><td>Follows the whole business on the management dashboard and can act and approve in every module. <b>Alone approves, rejects or asks for more information</b> on every new customer and supplier, and <b>alone suspends a company or lifts its suspension</b> (section 3.6). Sees every company's financial details. Covers customers that have no KAM.</td><td>Dashboard, RFQs, NPD, Orders, Quality, Customers &amp; suppliers</td><td>Does not manage users or permissions (that is Admin).</td></tr>
 <tr><td><b>ERGO KAM</b></td><td>Owns assigned customer accounts and may register new customers for them. Checks every Sample PO and Production PO, creates the project and assigns ERGO's NPD/OFP and Quality people.</td><td>Dashboard, RFQs and NPD/OFP of the assigned accounts, Customers</td><td>Sees only the assigned customers. Cannot work the RFQ-to-supplier steps.</td></tr>
 <tr><td><b>ERGO RFQ</b></td><td>Reviews RFQs, asks the customer for clarification, sends parts to suppliers, compares quotes, selects one per part, sends the quotation to the customer, takes parts back or asks a supplier to revise.</td><td>RFQs (tabs: Overview, Parts &amp; suppliers, Supplier quotations, Customer quotation)</td><td><b>Cannot edit or submit a customer's RFQ.</b> Edits only its own draft RFQ.</td></tr>
 <tr><td><b>ERGO NPD</b></td><td>Builds the sample project plan, releases it to the supplier, agrees or returns the supplier's plan, follows the steps to the approved sample.</td><td>NPD (projects), plan, stages</td><td>Cannot create the project (the KAM does).</td></tr>
 <tr><td><b>ERGO OFP</b></td><td>Runs the production project and the order: tracking, hold and release, packaging, dispatch, delivery, closure.</td><td>Orders, production projects</td><td>No access to RFQ and quotations.</td></tr>
-<tr><td><b>ERGO Quality</b></td><td>Approves at the quality gate, raises and runs inspections, decides on non-conformance reports and deviations. <b>Audits suppliers:</b> adds the audit report of every new supplier before it can be approved.</td><td>Inspections, NCR / CAPA, Deviation Approvals, quality tab of projects, Suppliers (audit reports)</td><td>No access to RFQ and quotations. Does not see customers that are still being registered.</td></tr>
+<tr><td><b>ERGO Quality</b></td><td>Approves at the quality gate, raises and runs inspections, decides on non-conformance reports and deviations. <b>Audits suppliers:</b> adds the audit report of every new supplier before it can be approved, and sees each supplier's Process, Quality and Compliance tabs.</td><td>Inspections, NCR / CAPA, Deviation Approvals, quality tab of projects, Suppliers (audit reports)</td><td>No access to RFQ and quotations. Does not see customers that are still being registered.</td></tr>
 </table>
 
 <h3>2.2 Customer profiles</h3>
@@ -179,12 +179,12 @@
 </div>
 <table>
 <tr><th style="width:23%">Step</th><th>What happens</th></tr>
-<tr><td><b>Register the company</b></td><td>Customers are registered by the ERGO Admin, ERGO RFQ or an ERGO KAM (for their own customers); suppliers by the ERGO Admin or ERGO RFQ (Customers &amp; suppliers screen). Nobody registers themselves. The RFQ number prefix of each customer is set here (for example <code>IC-2026-001</code>), and an ERGO KAM is assigned to each customer account. The company is saved as a <b>draft</b> and can be completed over several visits.</td></tr>
+<tr><td><b>Register the company</b></td><td>Customers are registered by the ERGO Admin, ERGO RFQ or an ERGO KAM (for their own customers); suppliers by the ERGO Admin or ERGO RFQ (Customers &amp; suppliers screen). Nobody registers themselves. Each customer's RFQ number prefix is filled in automatically from the initials of its name (Acme Automotive gives <code>AA-2026-001</code>) and can be changed. An ERGO KAM is assigned to each customer account. The company is saved as a <b>draft</b> and its details are completed tab by tab, over several visits if needed (section 3.5).</td></tr>
 <tr><td><b>Audit report (suppliers) or assessment (customers)</b></td><td><b>Supplier:</b> <span class="who">ERGO Quality</span> adds an <b>audit report</b>: date, type (on-site, virtual or desk review), auditor, findings, a recommendation (approve or reject) and the report file. <b>At least one is needed before a supplier can be sent for approval.</b> Quality can already see suppliers that are still drafts or waiting, so it can audit them in time. <b>Customer:</b> an audit is not required; the team that registers the customer may add a simple <b>assessment</b> (desk review notes, a risk rating low, medium or high, and an optional file). Entries are kept as history and are never changed; a correction is a new entry. <b>They are seen only inside ERGO, never by the customer or the supplier.</b></td></tr>
-<tr><td><b>Approval</b></td><td>Every new company, customer or supplier, starts as a <b>draft</b> and gets an automatic number (CUS-00001, SUP-00001). When the minimum information is filled in (country, address, registration or tax number, a main contact with email, and for a supplier its audit report), the person who registered it presses <b>Send for approval</b>. <b>ERGO Management alone</b> then approves it, rejects it (with a reason) or <b>asks for more information</b> (with a question); the registering person is notified, completes the company and sends it again. <b>Whoever registered the company or sent it for approval cannot approve it themselves, and it cannot be changed while Management is deciding.</b> Management's comments are seen by Management and, while a company is sent back or rejected, by the people who must act on them. Only an approved company can have users, and only an approved supplier can be sent parts. Companies already in the system stay active; the screen shows what is still missing on them.</td></tr>
+<tr><td><b>Approval</b></td><td>Every new company, customer or supplier, starts as a <b>draft</b> and gets an automatic number (CUS-00001, SUP-00001); companies registered before this numbering existed have been renumbered the same way, and their RFQ numbers do not change. The company page shows a <b>"Still needed"</b> line listing what is missing. When it is empty (every required item of section 3.5, and for a supplier its audit report), the person who registered it presses <b>Send for approval</b>; the same list is checked again when Management approves. <b>ERGO Management alone</b> then approves it, rejects it (with a reason) or <b>asks for more information</b> (with a question); the registering person is notified, completes the company and sends it again. <b>Whoever registered the company or sent it for approval cannot approve it themselves, and it cannot be changed while Management is deciding.</b> Management's comments are seen by Management and, while a company is sent back or rejected, by the people who must act on them. Only an approved company can have users, and only an approved supplier can be sent parts. Companies already in the system stay active; the screen shows what is still missing on them.</td></tr>
 <tr><td><b>Create the user</b></td><td>Only the ERGO Admin creates users, each with a company and one or more roles. The system generates a <b>temporary password</b>, shown to the Admin once and never stored in readable form. The Admin passes it to the person.</td></tr>
 <tr><td><b>First sign-in</b></td><td>With the temporary password the person is taken to the <b>Change password</b> screen before anything else. They choose their own password (at least 10 characters). Until they do, no other screen opens.</td></tr>
-<tr><td><b>Company profile</b></td><td>Customers and suppliers maintain their own company profile (the Company profile screen). ERGO maintains everything else about them.</td></tr>
+<tr><td><b>Company profile</b></td><td>Customers and suppliers see their own <b>General</b> and <b>Contacts</b> tabs on the Company profile screen, and their RFQ and KAM users may correct them (a required item cannot be left empty). Everything else about them, including the Process, Quality, Compliance and Financial tabs, is kept by ERGO and never shown to them.</td></tr>
 </table>
 
 <h3>3.2 The normal sign-in, step by step</h3>
@@ -208,6 +208,7 @@
 <tr><td><b>Account locked</b></td><td>After <b>5 wrong passwords</b> in a row the account is locked for <b>15 minutes</b>. It also locks for the same time after repeated wrong confirmations when changing the second-step setting. There is also a limit on the number of sign-in attempts from one internet address.</td></tr>
 <tr><td><b>Session length</b></td><td>A sign-in lasts up to <b>12 hours</b> (one working day). After that, or after "Sign out", the person must sign in again. A role or account change made by the Admin takes effect within minutes.</td></tr>
 <tr><td><b>Company or user switched off</b></td><td>If ERGO deactivates a user or company, they can no longer sign in. Their records and history stay.</td></tr>
+<tr><td><b>Company suspended</b></td><td>Unlike a deactivated company, a suspended company's users <b>still sign in</b> and see their records, and work already running goes on. Nothing new can start with it, and the "New RFQ" button is not shown to them (section 3.6).</td></tr>
 <tr><td><b>Access denied</b></td><td>If someone opens a screen their role does not allow, they see an "Access denied" page. The server refuses the data as well, so typing the address by hand gives nothing.</td></tr>
 <tr><td><b>"Login as" (support)</b></td><td>Only the <b>ERGO Admin</b> can open the system as another user, for up to <b>30 minutes</b>, after entering a written reason. A banner shows that the session is a "Login as" session. In it the Admin <b>cannot approve or decide anything and cannot change passwords</b>. Every such session and every action in it is recorded with the Admin's name.</td></tr>
 </table>
@@ -222,6 +223,40 @@
 <tr><td>Supplier profiles</td><td>Dashboard; <b>Assigned RFQs</b>; <b>NPD Tasks</b>; Orders; Quality; Documents; Communication; Company profile (by role)</td><td>Parts to quote, plans to submit, project steps and orders</td></tr>
 </table>
 <div class="box"><b>If a button or menu item is missing,</b> either the profile's role does not allow it, or the record is not at that step yet. This is intended: each screen offers only what the signed-in person is allowed to do at that moment.</div>
+
+<h3 class="pb">3.5 Company details: the registration tabs</h3>
+<p>Each company's page (Customers &amp; suppliers, then the company's name) holds its details in six tabs. The table shows what each tab holds, what must be filled in before the company can be sent for approval, and who sees it.</p>
+<table>
+<tr><th style="width:11%">Tab</th><th style="width:40%">What it holds</th><th style="width:25%">Required before approval</th><th>Who sees it</th></tr>
+<tr><td><b>General</b></td><td>Legal name, short or trading name, business type, year established, number of employees, industries served, country, registered address (street, city, state and postal code), registration or tax number, website; for a customer, its RFQ prefix.</td><td>Legal name, business type, country, registered address, registration or tax number; for a customer, the RFQ prefix.</td><td>ERGO, and the company itself</td></tr>
+<tr><td><b>Contacts</b></td><td>The main contact (name, job title, email, phone) and further contacts. Five roles: commercial, quality, accounts, logistics and management. Each role names <b>exactly one person</b>, the main contact or another contact; one person may hold several roles.</td><td>A complete main contact, and a person for each of the five roles.</td><td>ERGO, and the company itself</td></tr>
+<tr><td><b>Financial</b></td><td>Annual turnover for up to three years (with currency), financial statements, credit report, payment terms. Customers: approved credit limit, credit period, business model. Suppliers: main customers with their share of turnover, product liability insurance. No bank details are kept.</td><td>Suppliers: main customers and their share; product liability insurance.</td><td><b>ERGO Management and the ERGO person who registered the company only.</b> For companies registered before this tab existed, ERGO Management fills it in.</td></tr>
+<tr><td><b>Process</b></td><td>Suppliers: manufacturing processes, subcontracted processes, materials, coatings, factories with their addresses, machines (as rows or an uploaded list), shifts per day, spare capacity, part size and weight range. Customers: the products and parts they buy and the expected yearly volume.</td><td>Suppliers: processes, materials, factory addresses, machines, capacity, subcontracted processes.</td><td rowspan="3">ERGO only (ERGO Quality: suppliers only). Never the company itself.</td></tr>
+<tr><td><b>Quality</b></td><td>Certificates: type (ISO 9001, IATF 16949, ISO 14001, ISO 45001, ISO 13485, AS9100, NADCAP, ISO 50001), number, issuer, valid until and the file; an expired certificate is shown in red. Suppliers also: inspection equipment, PPAP levels, rejection rate (PPM), on-time delivery (%), quality manual.</td><td>Certificates. Suppliers also: PPAP capability and the quality figures.</td></tr>
+<tr><td><b>Compliance</b></td><td>Registration certificates, MSME / Udyam, import-export code, the signed NDA with its date, environmental declarations, code of conduct.</td><td>The signed NDA.</td></tr>
+</table>
+<div class="box"><b>"None" is a valid answer.</b> Where a company honestly has none (no subcontracting, no certificates, no PPAP, no quality figures, no insurance), it is recorded as "none / not available". A blank still counts as missing.<br>
+<b>Companies already approved stay active.</b> The page shows what is still missing on them so it can be completed; they are not stopped.<br>
+<b>Files</b> on these tabs are stored securely like other documents but are kept out of the Documents library. Every change is recorded.</div>
+
+<h3>3.6 Suspending a company and lifting the suspension</h3>
+<p>Suspension stops all <b>new</b> business with a customer or supplier while the company stays on the platform. It is different from deactivation (section 3.3): a suspended company's users still sign in.</p>
+<div class="flow">
+<span>ERGO Management presses Suspend</span> <i>&rarr;</i> <span class="x">The screen shows what will stop</span> <i>&rarr;</i> <span>Reason entered, confirmed</span> <i>&rarr;</i> <span>Company "Suspended"</span> <i>&rarr;</i> <span>Later: Lift suspension, with a reason</span>
+</div>
+<table>
+<tr><th style="width:23%">Question</th><th>Answer</th></tr>
+<tr><td><b>Who suspends and lifts</b></td><td><span class="who">ERGO Management</span> alone, always with a written reason. It is not possible in "Login as". The reason is seen only inside ERGO, never by the company itself or by anyone else.</td></tr>
+<tr><td><b>Before confirming</b></td><td>The Suspend screen shows how many RFQs will be cancelled, how many quotations will be withdrawn and how many supplier quotes will be taken back, and warns that this cannot be undone. Pressing Cancel changes nothing.</td></tr>
+<tr><td><b>Its users</b></td><td>Still sign in and see their records.</td></tr>
+<tr><td><b>What goes on</b></td><td>Work already running: existing Sample and Production POs, projects created from them, sample (NPD) and production (OFP) projects, orders and shipments, inspections, NCR / CAPA, deviations, documents and comments.</td></tr>
+<tr><td><b>What cannot start</b></td><td>A new, copied or submitted RFQ; sending parts to it; a new quotation, Sample PO, Production PO or order; a new user for it. Buttons that would start these are not shown.</td></tr>
+<tr><td><b>A customer is suspended</b></td><td>Every open RFQ of the customer is <b>cancelled</b>, including its unsubmitted drafts, and a quotation waiting for its answer is <b>withdrawn</b>. One exception: an RFQ on which a part is <b>already approved</b> is not cancelled. It ends as approved and only its undecided parts close, so the approved parts can still go on to a Sample PO.</td></tr>
+<tr><td><b>A supplier is suspended</b></td><td>Its quotes that no customer has decided yet are <b>taken back</b>, as when ERGO takes a part back; parts already approved with it stay as they are. If one of its quotes is in a quotation waiting for the customer, that quotation is <b>withdrawn</b> and the other suppliers' parts in it return to "selected", so ERGO can send a new quotation. The customer is told only that a revised quotation will follow, never why and never which supplier.</td></tr>
+<tr><td><b>Who is told</b></td><td>ERGO Admin, Management, RFQ and KAM get one notice with the counts; ERGO Admin, RFQ and the KAM also get one for each RFQ changed; ERGO Quality is told that the company was suspended. A customer whose quotation is withdrawn is told that a revised one will follow. Suppliers are told nothing.</td></tr>
+<tr><td><b>Lifting the suspension</b></td><td>New work can start with the company again. What the suspension ended stays ended: cancelled RFQs and withdrawn quotations do not come back. The customer can copy a cancelled RFQ to start again.</td></tr>
+<tr><td><b>Record</b></td><td>The suspension, the reason, the lift and every RFQ, quote and quotation it changed are kept in the audit trail.</td></tr>
+</table>
 
 <h2 class="pb">4. Stage A: from RFQ to customer decision</h2>
 <p>This stage was revised in November 2026: ERGO now works strictly as the middle man, the customer owns every detail of its RFQ, one part can be sent to several suppliers at once, and ERGO compares their quotes and chooses one. Every person sees a preview before sending.</p>
@@ -270,7 +305,7 @@
 <p><span class="who">ERGO RFQ</span> &nbsp; Screen: <b>RFQ &rarr; Parts &amp; suppliers</b></p>
 <ol>
 <li><b>Tick the parts</b> to send (or "Select all parts that can be sent"). Each part shows which suppliers already hold it and the state of each.</li>
-<li>Press <b>Send selected parts to suppliers</b>. In the dialog, <b>choose one or several suppliers</b> (only approved suppliers are listed; a supplier that already holds the part is not offered again).</li>
+<li>Press <b>Send selected parts to suppliers</b>. In the dialog, <b>choose one or several suppliers</b> (only approved suppliers are listed, never a suspended one; a supplier that already holds the part is not offered again).</li>
 <li>Set the <b>"Quotes due by"</b> date (required).</li>
 <li><b>Choose the files to share.</b> Every file the customer attached to these parts is ticked to start with; ERGO unticks anything that should not go to suppliers, for example a drawing carrying the customer's logo. Sharing works per part: a file shared for a part stays visible to all suppliers of that part.</li>
 <li>Press <b>Send</b>. Each supplier gets its own request.</li>
@@ -509,7 +544,7 @@
 <p>Every record has its own conversation. People can write comments, <b>mention</b> a colleague, attach files, mark a point as <b>resolved</b> or <b>escalate</b> it. The <b>Communication</b> screen shows all conversations in one inbox. Comments follow the same visibility rules as the record: a supplier never sees a customer's comments and vice versa.</p>
 
 <h3>8.3 Notifications and reminders</h3>
-<p>The bell in the application informs the right people at each event. (Emails are sent for sign-in codes and password resets.)</p>
+<p>The bell in the application informs the right people at each event. (Emails are sent for sign-in codes, password resets and the Management account alerts below.)</p>
 <table>
 <tr><th style="width:24%">Area</th><th>Events that notify</th></tr>
 <tr><td>RFQ and quotation</td><td>RFQ submitted; clarification requested or answered; RFQ status changed; quote requested (to the supplier); quote submitted; revision requested; part taken back; quotation sent to the customer; customer's response.</td></tr>
@@ -517,7 +552,8 @@
 <tr><td>Orders</td><td>Order status changed; dispatch recorded; delivery confirmed.</td></tr>
 <tr><td>Quality</td><td>Inspection updated; NCR raised, updated or sent for closure; deviation approval requested or decided.</td></tr>
 <tr><td>Documents and comments</td><td>Document uploaded or decided; mention; reply; thread escalated.</td></tr>
-<tr><td>Companies</td><td>A company awaits approval; the approval decision.</td></tr>
+<tr><td>Companies</td><td>A company awaits approval; the approval decision; a company suspended or its suspension lifted; an RFQ changed by a suspension (to ERGO); a quotation withdrawn, with a revised one to follow (to the customer, without the reason).</td></tr>
+<tr><td>Management accounts</td><td>The ERGO Admin changes a Management account or uses "Login as" on a Manager: every ERGO Manager is told, in the app and by email.</td></tr>
 <tr><td>Reminders</td><td>Overdue quote, overdue activity, overdue NCR or corrective action: once a day to the responsible person.</td></tr>
 </table>
 <p>A supplier's notifications never contain the customer's name, and a customer's never contain a supplier's.</p>
@@ -536,7 +572,7 @@
 <table>
 <tr><th style="width:24%">Function</th><th>What it does</th></tr>
 <tr><td><b>Users</b></td><td>Create users with a company and one or more roles; switch users on or off; issue a new temporary password.</td></tr>
-<tr><td><b>Customers &amp; suppliers</b></td><td>Register companies as drafts, send them for approval (ERGO Management alone approves); set each customer's RFQ prefix; assign a KAM to each customer account. ERGO Quality adds supplier audit reports here; customer assessments are added by the registering team.</td></tr>
+<tr><td><b>Customers &amp; suppliers</b></td><td>Register companies as drafts and complete their tabs (section 3.5), send them for approval (ERGO Management alone approves); each customer's RFQ prefix is filled in automatically and can be changed; assign a KAM to each customer account. ERGO Quality adds supplier audit reports here; customer assessments are added by the registering team. ERGO Management suspends a company or lifts its suspension here (section 3.6); a suspended company carries a "Suspended" badge with the reason, and the Suppliers screen has a Suspended tab.</td></tr>
 <tr><td><b>Master data</b></td><td>Materials, processes, coatings, payment terms, incoterms, currencies and exchange rates. The exchange rates drive the price comparison of supplier quotes.</td></tr>
 <tr><td><b>Permission Management</b></td><td>The access table per role (the table in 2.4) can be changed from a screen without any software change. Every change needs a reason and is recorded.</td></tr>
 <tr><td><b>Module switches</b></td><td>A whole module can be set to read-only or hidden, for example during a rollout.</td></tr>
@@ -563,6 +599,10 @@
 <tr><td>Orders and shipments</td><td>Own</td><td>Own</td><td>All</td></tr>
 <tr><td>Comments and documents</td><td>Own records</td><td>Own records</td><td>All; documents ERGO adds stay internal until shared</td></tr>
 <tr><td>Users, permissions, audit trail</td><td>Own company profile</td><td>Own company profile</td><td>Admin; audit trail for ERGO</td></tr>
+<tr><td>A company's General and Contacts tabs</td><td>Own company</td><td>Own company</td><td>Yes</td></tr>
+<tr><td>A company's Process, Quality and Compliance tabs</td><td><b>Never</b>, not even its own</td><td><b>Never</b>, not even its own</td><td>Yes (ERGO Quality: suppliers only)</td></tr>
+<tr><td>A company's financial details</td><td><b>Never</b>, not even its own</td><td><b>Never</b>, not even its own</td><td>ERGO Management and the ERGO person who registered it only</td></tr>
+<tr><td>Why a company is suspended</td><td><b>Never</b></td><td><b>Never</b></td><td>Yes</td></tr>
 </table>
 
 <h2 class="pb">10. Who does what at each step</h2>
@@ -602,6 +642,8 @@
 <tr><td>Create users, set roles, permissions, "Login as"</td><td></td><td></td><td></td><td></td><td></td><td class="do">&#9679;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
 <tr><td>Register companies, send them for approval; Management approves</td><td></td><td></td><td></td><td></td><td></td><td class="do">&#9679;</td><td class="ap">&#10003;</td><td class="do">&#9679;</td><td class="do">&#9679;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
 <tr><td>Add supplier audit report (Quality) or customer assessment (registering team)</td><td></td><td></td><td></td><td></td><td></td><td class="do">&#9679;</td><td class="vw">&#9675;</td><td class="do">&#9679;</td><td class="do">&#9679;</td><td></td><td></td><td class="do">&#9679;</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>Correct own company's General and Contacts tabs</td><td class="do">&#9679;</td><td></td><td></td><td></td><td class="do">&#9679;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="do">&#9679;</td><td></td><td></td><td></td><td class="do">&#9679;</td></tr>
+<tr><td>Suspend a company or lift the suspension</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="ap">&#10003;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
 </table>
 <p style="font-size:8.4pt">The Customer KAM can request a correction but cannot approve, reject or hold. Customer OFP follows the production project but does not give the final approval. The matrix shows the standard setting; the ERGO Admin can change what each role may do.</p>
 
@@ -627,6 +669,8 @@
 <tr><td><b>NCR closure not accepted</b></td><td>ERGO Quality</td><td>Supplier Quality</td><td>Sent back, or reopened later, with a reason.</td></tr>
 <tr><td><b>Deviation refused</b></td><td>ERGO Quality or Customer Quality</td><td>Requester</td><td>Rejected, with a reason; the parts are not released.</td></tr>
 <tr><td><b>New company not accepted</b></td><td>ERGO Management or Admin</td><td>The person who registered it</td><td>Rejected with a comment; it cannot be used.</td></tr>
+<tr><td><b>Supplier suspended while quoting</b></td><td>ERGO Management (suspension)</td><td>ERGO RFQ</td><td>The supplier's undecided quotes are taken back. ERGO sends the parts to another supplier and, if a quotation was withdrawn, sends the customer a new one (section 3.6).</td></tr>
+<tr><td><b>Customer suspended</b></td><td>ERGO Management (suspension)</td><td>(stopped)</td><td>Its open RFQs are cancelled and a quotation waiting for it is withdrawn; RFQs with an approved part end as approved. After the suspension is lifted, the customer starts again with a new RFQ (it can copy a cancelled one).</td></tr>
 </table>
 
 <h2 class="pb">12. Demonstration: accounts and a suggested script</h2>
@@ -634,7 +678,7 @@
 <table>
 <tr><th style="width:17%">Organisation</th><th style="width:28%">Email</th><th style="width:20%">Role</th><th>Use it for</th></tr>
 <tr><td>ERGO</td><td>admin@ergo.dev</td><td>Admin</td><td>Users, permissions, master data</td></tr>
-<tr><td>ERGO</td><td>management@ergo.dev</td><td>Management</td><td>Overview, approvals, desk for Bharat and Sahyadri</td></tr>
+<tr><td>ERGO</td><td>management@ergo.dev</td><td>Management</td><td>Overview, approvals, suspensions, financial tabs, desk for Bharat and Sahyadri</td></tr>
 <tr><td>ERGO</td><td>rfq@ergo.dev</td><td>RFQ and NPD (2 roles)</td><td>Review RFQs, send to suppliers, compare quotes, send quotation</td></tr>
 <tr><td>ERGO</td><td>npd@ergo.dev</td><td>NPD and OFP (2 roles)</td><td>Build the plan, agree supplier plans</td></tr>
 <tr><td>ERGO</td><td>ofp@ergo.dev</td><td>OFP</td><td>Production project and orders</td></tr>
@@ -652,7 +696,7 @@
 <tr><td>Precision Castings</td><td>qa@precision.dev, qa2@precision.dev</td><td>Supplier Quality</td><td>Internal approval, and a second approver</td></tr>
 <tr><td>Precision Castings</td><td>planner@precision.dev, lead@precision.dev</td><td>Supplier OFP, Supplier KAM</td><td>Production plan; supplier overview</td></tr>
 <tr><td>Shakti Forgings</td><td>sales@, tooling@, planner@, qa@, qa2@shakti.dev</td><td>Supplier RFQ, NPD, OFP, Quality</td><td>Second supplier (for the quote comparison)</td></tr>
-<tr><td>Deccan Machining</td><td>sales@deccan.dev</td><td>Supplier RFQ</td><td>Third supplier</td></tr>
+<tr><td>Deccan Machining</td><td>sales@deccan.dev</td><td>Supplier RFQ</td><td>Third supplier, <b>suspended</b>: signs in and sees its records, but is not offered any new part</td></tr>
 </table>
 <p style="font-size:8.6pt">Two-role ERGO users (rfq@, npd@) choose one role at sign-in and can switch to the other. management@acme.dev exists, but the Customer Management role is switched off in this version and cannot sign in.</p>
 
@@ -661,7 +705,7 @@
 <tr><th style="width:4%">#</th><th style="width:26%">Log in as</th><th>Show</th></tr>
 <tr><td>1</td><td>(any user)</td><td>The sign-in flow: wrong password message, role selection for a two-role user, and how the menu differs per role.</td></tr>
 <tr><td>2</td><td>buyer@acme.dev</td><td>Create an RFQ with two parts (use the Revision column and open one part's optional details). Press <b>Preview and submit</b>, check the preview, confirm.</td></tr>
-<tr><td>3</td><td>rfq@ergo.dev</td><td>Start the review. Point out that there is <b>no Edit button</b> on the customer's RFQ. On Parts &amp; suppliers, send part 1 to <b>Precision and Shakti together</b> (untick one file), and part 2 to Deccan.</td></tr>
+<tr><td>3</td><td>rfq@ergo.dev</td><td>Start the review. Point out that there is <b>no Edit button</b> on the customer's RFQ. On Parts &amp; suppliers, send part 1 to <b>Precision and Shakti together</b> (untick one file), and part 2 to Precision. Deccan Machining is not offered: it is suspended.</td></tr>
 <tr><td>4</td><td>sales@precision.dev</td><td>Sees only its own part under a neutral reference, no customer name, no target price. Prepare the quote at 90, <b>Preview and submit</b>.</td></tr>
 <tr><td>5</td><td>sales@shakti.dev</td><td>Same part, no sign of Precision. Quote at 80 and submit.</td></tr>
 <tr><td>6</td><td>rfq@ergo.dev</td><td><b>Supplier quotations</b> tab: both quotes side by side, the lowest highlighted. In the &#8942; menu choose <b>Select for customer</b> on Shakti, then <b>Send to customer</b> and enter ERGO's price. The Customer quotation tab appears.</td></tr>
@@ -671,6 +715,8 @@
 <tr><td>10</td><td>npd@ergo.dev, tooling@precision.dev</td><td>Build and release the plan, the supplier submits, ERGO agrees.</td></tr>
 <tr><td>11</td><td>Open ACM-KNUCKLE-01</td><td>A finished journey: quality gate history, customer approvals, production PO and the OFP project in execution.</td></tr>
 <tr><td>12</td><td>admin@ergo.dev</td><td>Users, Permission Management, and "Login as" (reason required, no approvals possible).</td></tr>
+<tr><td>13</td><td>management@ergo.dev</td><td>Customers &amp; suppliers, open <b>Acme Automotive</b>: the six tabs; on Contacts, Amit Verma holds the quality role; on Financial, the figures only Management and the registering person see. Open <b>Precision Castings</b> and press <b>Suspend</b>: the screen shows what would stop. Press <b>Cancel</b>: nothing changes. On the Suppliers screen, the <b>Suspended</b> tab shows Deccan Machining with its reason.</td></tr>
+<tr><td>14</td><td>buyer@acme.dev, then sales@deccan.dev</td><td>The customer's Company profile shows only General and Contacts. Deccan's user signs in normally although its company is suspended.</td></tr>
 </table>
 
 <h2>13. Glossary</h2>
@@ -700,6 +746,11 @@
 <tr><td>More information requested</td><td>Management sent the company back with a question; the registering person completes it and sends it again.</td></tr>
 <tr><td>Audit report</td><td>ERGO Quality's report on a supplier (date, type, auditor, findings, recommendation, file). Required before a supplier is approved. Seen only inside ERGO.</td></tr>
 <tr><td>Assessment</td><td>A simple desk review of a customer with a risk rating. Seen only inside ERGO.</td></tr>
+<tr><td>Registration tabs</td><td>The six tabs of a company's details: General, Contacts, Financial, Process, Quality, Compliance (section 3.5).</td></tr>
+<tr><td>Contact roles</td><td>Commercial, quality, accounts, logistics and management: each names exactly one responsible person at the company.</td></tr>
+<tr><td>Still needed</td><td>The line on a company's page listing the required items not yet filled in. It must be empty before the company can be sent for approval.</td></tr>
+<tr><td>Suspended</td><td>A company ERGO Management has stopped for new business: its users still sign in and running work goes on, but nothing new starts (section 3.6).</td></tr>
+<tr><td>Withdrawn (quotation)</td><td>A quotation ERGO took back before the customer answered, because a company on it was suspended. A revised quotation follows where possible.</td></tr>
 </table>
 </body>
 </html>

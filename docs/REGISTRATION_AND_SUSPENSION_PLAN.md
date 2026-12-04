@@ -1,6 +1,6 @@
 # Registration tabs and company suspension: build plan
 
-Date: 2026-12-01. Status (2026-12-04): **approved; slice 0 done except the production database (release blocker); slices 1-5 committed and pushed (f60a479, 3accc56, 8fee870, 78e0f4d, 2956744); option A (1064d9f) and the "Login as" a Manager alert (934a845) committed and pushed; slice 6 (suspension effects, V53) committed and pushed, browser check passed; full verify 971 tests, 0 failures, 1 skip. Next: slice 7 (close out and release) after the user's go. Nothing released to production.**
+Date: 2026-12-01. Status (2026-12-04): **approved; slice 0 done except the production database (release blocker); slices 1-5 committed and pushed (f60a479, 3accc56, 8fee870, 78e0f4d, 2956744); option A (1064d9f) and the "Login as" a Manager alert (934a845) committed and pushed; slice 6 (suspension effects, V53) committed and pushed, browser check passed; full verify 971 tests, 0 failures, 1 skip. Slice 7 preparation done and pushed: seed data (suspended Deccan, named contacts, supplier audit reports), process-flow document and client guide with their PDFs, browser walk as each role (19 accounts, clean), verify 971/0/1, lint 0 errors / 27 warnings, build passes. Left in slice 7: the release itself, only on the user's explicit go and after the production database is fixed. Nothing released to production.**
 Baseline before any code (commit 223c4e9): backend 861 tests, 0 failures, 1 deliberate skip; frontend lint 0 errors / 27 warnings; build passes.
 Source: the client's filled "Registration Information Lists and Follow-up Questions" PDF (40 fields, 18a-f, C1-C4), plus the 19 November answers.
 The client is not to be asked anything more, so every gap is decided here (section 2).
@@ -106,8 +106,8 @@ Each slice is: migration, backend with tests, frontend, security review.
 - **Done when:** a test per RFQ status and per supplier quote status; any failure rolls back everything; lifting restores nothing but allows new work.
 
 ### Slice 7: close out and release
-- Update seed data, the process-flow document and the client guide.
-- Full verify, frontend lint and build, browser walk as each role.
+- Update seed data, the process-flow document and the client guide. **Done 2026-12-04.**
+- Full verify, frontend lint and build, browser walk as each role. **Done 2026-12-04.**
 - Release only on your explicit go: back up, deploy, click through production.
 - **After releasing:** tell ERGO users to reload the app. A tab still running the old screens would save a company without the new fields and clear them.
 - **Before releasing V48:** list the production company codes (a supplier holding a `CUS-` shaped code would free it for reuse). V48 cannot be undone: rolling back means restoring the database backup, on the demo as well as production.

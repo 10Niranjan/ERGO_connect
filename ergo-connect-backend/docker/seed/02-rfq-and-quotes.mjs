@@ -140,5 +140,13 @@ export async function run(ctx) {
     }
   }
   log(`  RFQs: ${created} created (${SPECS.length} in the set)`)
+
+  // ERGO Management has suspended one supplier (client question 18): its users still sign in and nothing new starts
+  // with it. Its only quote left open is on a closed RFQ, so here the suspension ends nothing else.
+  if ((await get('admin', `/companies/${C.deccan}`)).status === 'ACTIVE') {
+    await attempt('suspend Deccan Machining', 'mgmt', 'POST', `/companies/${C.deccan}/suspend`,
+      { reason: 'Re-audit overdue after the last quality findings. No new RFQs until it is completed.' })
+  }
+  log(`  suppliers suspended: ${(await get('admin', '/companies')).filter((c) => c.status === 'SUSPENDED').length}`)
   return {}
 }
