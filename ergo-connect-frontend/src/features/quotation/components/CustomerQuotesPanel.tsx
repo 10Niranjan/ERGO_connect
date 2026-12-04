@@ -95,11 +95,17 @@ function SentQuotation({ quotation }: { quotation: CustomerQuoteView }) {
 
         <QuotationLines content={quotation.content} />
 
-        {quotation.respondedAt && (
-          <Typography sx={{ whiteSpace: 'pre-wrap' }}>
-            <strong>{status.customer}</strong> by {quotation.respondedBy ?? 'your company'} on {formatDate(quotation.respondedAt)}
-            {quotation.responseComment && `: ${quotation.responseComment}`}
+        {quotation.status === 'WITHDRAWN' && quotation.respondedAt ? (
+          <Typography>
+            <strong>Withdrawn by ERGO</strong> on {formatDate(quotation.respondedAt)}.
           </Typography>
+        ) : (
+          quotation.respondedAt && (
+            <Typography sx={{ whiteSpace: 'pre-wrap' }}>
+              <strong>{status.customer}</strong> by {quotation.respondedBy ?? 'your company'} on {formatDate(quotation.respondedAt)}
+              {quotation.responseComment && `: ${quotation.responseComment}`}
+            </Typography>
+          )
         )}
         {quotation.actions.length > 0 && (
           <Stack direction="row" spacing={1}>
@@ -204,11 +210,17 @@ function ErgoQuotation({ quotation }: { quotation: ErgoCustomerQuoteView }) {
             <strong>Remarks to the customer:</strong> {quotation.content.remarks}
           </Typography>
         )}
-        {quotation.respondedAt && (
-          <Typography sx={{ whiteSpace: 'pre-wrap' }}>
-            <strong>{status.label}</strong> by {quotation.respondedBy ?? '—'} on {formatDate(quotation.respondedAt)}
-            {quotation.responseComment && `: ${quotation.responseComment}`}
+        {quotation.status === 'WITHDRAWN' && quotation.respondedAt ? (
+          <Typography>
+            <strong>Withdrawn</strong> on {formatDate(quotation.respondedAt)} because a company on it was suspended.
           </Typography>
+        ) : (
+          quotation.respondedAt && (
+            <Typography sx={{ whiteSpace: 'pre-wrap' }}>
+              <strong>{status.label}</strong> by {quotation.respondedBy ?? '—'} on {formatDate(quotation.respondedAt)}
+              {quotation.responseComment && `: ${quotation.responseComment}`}
+            </Typography>
+          )
         )}
       </CardContent>
     </Card>

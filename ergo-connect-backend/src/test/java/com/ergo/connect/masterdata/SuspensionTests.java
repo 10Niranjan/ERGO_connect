@@ -39,7 +39,7 @@ import com.jayway.jsonpath.JsonPath;
 /**
  * Registration slice 5, suspension core (client question 18, decisions D7 and D8): ERGO Management suspends a company
  * with a reason; its users still sign in; nothing new starts with it; what is already running continues; Management
- * lifts it with a reason. What a suspension does to running RFQs and quotations is slice 6.
+ * lifts it with a reason. What a suspension does to running RFQs and quotations (slice 6) is in SuspensionEffectsTests.
  */
 @IntegrationTest
 class SuspensionTests {
@@ -203,6 +203,11 @@ class SuspensionTests {
 		long approvedPart = approvedPart("PN-APPROVED");
 		long sampleProject = TestNpd.approvedSample(mvc, team, approvedPart("PN-SAMPLE"));
 		expect(post("/api/companies/{id}/suspend", customer), ergoManagement, reason(), 200);
+		// the suspension ended these (slice 6); put them back as an RFQ it did not reach, to prove the guard alone refuses
+		assertThat(List.of(rfqStatus(draft), rfqStatus(reviewed), rfqStatus(withQuote))).containsOnly("CANCELLED");
+		jdbc.update("UPDATE rfqs SET status = 'DRAFT' WHERE rfq_id = ?", draft);
+		jdbc.update("UPDATE rfqs SET status = 'UNDER_REVIEW' WHERE rfq_id = ?", reviewed);
+		jdbc.update("UPDATE rfqs SET status = 'QUOTES_COMPLETE' WHERE rfq_id = ?", withQuote);
 
 		Map<String, Callable<Integer>> newWork = new LinkedHashMap<>();
 		newWork.put("the customer creates an RFQ", () -> code(post("/api/rfqs"), buyer, TestRfq.form(inr, "PN-NEW")));
@@ -240,12 +245,16 @@ class SuspensionTests {
 
 	@Test
 	void nothingNewStartsWithASuspendedSupplierAndTheCustomerIsNotToldWhy() throws Exception {
-		// what a suspension does to the supplier's quotes already out is slice 6; here only what D7 lists
+		// what a suspension does to the supplier's quotes already out is slice 6 (SuspensionEffectsTests); here what D7 lists
 		long reviewed = reviewed("PN-TO-SEND");
 		long accepted = quoteSubmittedAndAccepted(reviewed("PN-ACCEPTED"), "PN-ACCEPTED", supplier, seller);
 		long approvedPart = approvedPart("PN-APPROVED");
 		long sampleProject = TestNpd.approvedSample(mvc, team, approvedPart("PN-SAMPLE"));
 		expect(post("/api/companies/{id}/suspend", supplier), ergoManagement, reason(), 200);
+		// the suspension took the accepted quote back; put it back as one it did not reach, so the guard alone must refuse
+		assertThat(jdbc.queryForObject("SELECT status FROM rfq_supplier_assignments WHERE assignment_id = ?", String.class,
+				accepted)).isEqualTo("RECALLED");
+		jdbc.update("UPDATE rfq_supplier_assignments SET status = 'ACCEPTED' WHERE assignment_id = ?", accepted);
 
 		Map<String, Callable<Integer>> newWork = new LinkedHashMap<>();
 		newWork.put("ERGO sends it parts", () -> code(post("/api/rfqs/{id}/quotes", reviewed), ergoRfq,

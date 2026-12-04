@@ -46,6 +46,7 @@ export const RESPONSE_STATUS: Record<ResponseStatus, { label: string; customer: 
   APPROVED: { label: 'Approved by the customer', customer: 'Approved', color: 'success' },
   REVISION_REQUESTED: { label: 'Correction required', customer: 'Correction required', color: 'warning' },
   DECLINED: { label: 'Rejected by the customer', customer: 'Rejected', color: 'error' },
+  WITHDRAWN: { label: 'Withdrawn (a company was suspended)', customer: 'Withdrawn', color: 'default' },
 }
 
 const named = (value: { code: string; name: string } | null) => (value ? `${value.code} – ${value.name}` : '—')

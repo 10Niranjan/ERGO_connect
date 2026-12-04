@@ -1,6 +1,6 @@
 # Registration tabs and company suspension: build plan
 
-Date: 2026-12-01. Status (2026-12-03): **approved; slice 0 done except the production database (release blocker); slices 1-5 committed and pushed (f60a479, 3accc56, 8fee870, 78e0f4d, 2956744); option A (1064d9f) and the "Login as" a Manager alert (934a845) committed and pushed; full verify 964 tests, 0 failures, 1 skip. Next: slices 6-7, each after the user's go. Nothing released to production.**
+Date: 2026-12-01. Status (2026-12-04): **approved; slice 0 done except the production database (release blocker); slices 1-5 committed and pushed (f60a479, 3accc56, 8fee870, 78e0f4d, 2956744); option A (1064d9f) and the "Login as" a Manager alert (934a845) committed and pushed; slice 6 (suspension effects, V53) committed and pushed, browser check passed; full verify 971 tests, 0 failures, 1 skip. Next: slice 7 (close out and release) after the user's go. Nothing released to production.**
 Baseline before any code (commit 223c4e9): backend 861 tests, 0 failures, 1 deliberate skip; frontend lint 0 errors / 27 warnings; build passes.
 Source: the client's filled "Registration Information Lists and Follow-up Questions" PDF (40 fields, 18a-f, C1-C4), plus the 19 November answers.
 The client is not to be asked anything more, so every gap is decided here (section 2).
@@ -97,7 +97,7 @@ Each slice is: migration, backend with tests, frontend, security review.
 - **Done when:** a table-driven test covers every D7 action (refused) and D8 action (allowed), for a customer and a supplier.
 
 ### Slice 6: Suspension effects on RFQs and quotations
-- Master data publishes a "company suspended" event; RFQ and quotation handle it in the same transaction (module boundaries kept).
+- Master data publishes a "company suspended" event; RFQ and quotation handle it in the same transaction (module boundaries kept). As built: a `SuspensionEffects` interface instead of an event, so the confirm screen can show the counts first (ARCHITECTURE.md §8, 2026-12-03).
 - Refused outright if the RFQ or Quotation module is read-only or hidden.
 - Customer: 18c and D6. Supplier: its undecided quotes are taken back (existing recall), plus D5. Approved parts are untouched.
 - New "withdrawn" state for a customer quotation.

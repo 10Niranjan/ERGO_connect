@@ -58,6 +58,11 @@ final class NotificationCatalog {
 				"A quote is ready for your decision");
 		put(NotificationKind.CUSTOMER_QUOTE_RESPONDED, RESPONSE_RECEIVED, EnumSet.of(ERGO),
 				"Customer responded to a quote", null);
+		// a suspension withdrew it (decision D5): the customer is told a revised one follows, never why
+		put(NotificationKind.CUSTOMER_QUOTE_WITHDRAWN, RECORD_UPDATED, EnumSet.of(CUSTOMER), null,
+				"A quotation was withdrawn; a revised quotation will follow");
+		put(NotificationKind.RFQ_CHANGED_BY_SUSPENSION, RECORD_UPDATED, EnumSet.of(ERGO),
+				"A company suspension changed this RFQ", null);
 
 		// NPD
 		put(NotificationKind.NPD_STAGE_CHANGED, RECORD_UPDATED, EnumSet.of(ERGO, CUSTOMER, SUPPLIER),
@@ -132,6 +137,9 @@ final class NotificationCatalog {
 				"Company awaiting approval", null);
 		put(NotificationKind.COMPANY_APPROVAL_DECIDED, RESPONSE_RECEIVED, EnumSet.of(ERGO),
 				"Company approval decision recorded", null);
+		put(NotificationKind.COMPANY_SUSPENDED, RECORD_UPDATED, EnumSet.of(ERGO), "Company suspended", null);
+		put(NotificationKind.COMPANY_SUSPENSION_LIFTED, RECORD_UPDATED, EnumSet.of(ERGO), "Company suspension lifted",
+				null);
 
 		// Accounts (ERGO staff only; the publisher addresses Management and the person concerned)
 		put(NotificationKind.MANAGEMENT_ACCOUNT_CHANGED, ACTION_REQUIRED, EnumSet.of(ERGO),

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.ergo.connect.common.event.SuspensionEffects;
 import com.ergo.connect.common.security.CompanyType;
 import com.ergo.connect.masterdata.access.CompanyContactDtos.ContactsRequest;
 import com.ergo.connect.masterdata.access.CompanyContactDtos.ContactsView;
@@ -125,6 +126,13 @@ class CompanyController {
 	@PreAuthorize(REVIEWERS)
 	CompanyView suspend(@PathVariable long id, @Valid @RequestBody SuspensionRequest body) {
 		return companies.suspend(id, body.reason());
+	}
+
+	/** What suspending it would stop now (RFQs, quotations, supplier quotes), shown before Management confirms. */
+	@GetMapping("/{id}/suspension-impact")
+	@PreAuthorize(REVIEWERS)
+	SuspensionEffects.Impact suspensionImpact(@PathVariable long id) {
+		return companies.suspensionImpact(id);
 	}
 
 	@PostMapping("/{id}/lift-suspension")

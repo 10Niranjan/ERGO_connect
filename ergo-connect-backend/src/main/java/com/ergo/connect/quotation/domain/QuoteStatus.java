@@ -33,6 +33,10 @@ public enum QuoteStatus {
 	/** The part's quote is final for the customer's decision. */
 	static final Set<QuoteStatus> DECIDED = EnumSet.of(CUSTOMER_APPROVED, CUSTOMER_REJECTED);
 
+	/** Live and not decided by the customer: what a supplier's suspension takes back (client 18b, decision D5). */
+	static final Set<QuoteStatus> UNDECIDED = EnumSet.complementOf(EnumSet.of(RECALLED, CLOSED, CUSTOMER_APPROVED,
+			CUSTOMER_REJECTED));
+
 	/** The quote ERGO selected for the part, from selection to the customer's answer: at most one per part (V45 index). */
 	static final Set<QuoteStatus> SELECTED = EnumSet.of(ACCEPTED, WITH_CUSTOMER, CUSTOMER_ON_HOLD, CUSTOMER_CORRECTION,
 			CUSTOMER_APPROVED, CUSTOMER_REJECTED);

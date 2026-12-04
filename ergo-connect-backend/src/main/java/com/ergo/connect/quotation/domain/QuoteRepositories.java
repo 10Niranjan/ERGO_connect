@@ -33,6 +33,11 @@ interface InvitationRepository extends Repository<Invitation, Long> {
 	@org.springframework.data.jpa.repository.Query("select i.rfqItemId from Invitation i where i.supplierCompanyId = :supplier and i.status <> com.ergo.connect.quotation.domain.QuoteStatus.RECALLED")
 	List<Long> itemIdsOf(@org.springframework.data.repository.query.Param("supplier") Long supplier);
 
+	/** The RFQs where a supplier has quotes in these statuses, in id order (what its suspension goes through). */
+	@org.springframework.data.jpa.repository.Query("select distinct i.rfqId from Invitation i where i.supplierCompanyId = :supplier and i.status in :statuses order by i.rfqId")
+	List<Long> rfqIdsOf(@org.springframework.data.repository.query.Param("supplier") Long supplier,
+			@org.springframework.data.repository.query.Param("statuses") Collection<QuoteStatus> statuses);
+
 	/** Dashboard "Quotes pending submission" widget (ERGO Admin/Management/RFQ only; {@code QuoteService} filters
 	 * by each invitation's own RFQ still being open for quotes). */
 	List<Invitation> findByStatusIn(java.util.Collection<QuoteStatus> statuses);

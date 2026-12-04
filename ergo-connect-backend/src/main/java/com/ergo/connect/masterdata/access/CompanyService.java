@@ -17,6 +17,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,8 @@ import com.ergo.connect.common.audit.AuditLogService;
 import com.ergo.connect.common.event.NotificationKind;
 import com.ergo.connect.common.event.Notifier;
 import com.ergo.connect.common.event.Recipients;
+import com.ergo.connect.common.event.SuspensionEffects;
+import com.ergo.connect.common.event.SuspensionEffects.Impact;
 import com.ergo.connect.common.exception.ApiException;
 import com.ergo.connect.common.security.CompanyType;
 import com.ergo.connect.common.security.CurrentUser;
@@ -76,14 +79,19 @@ public class CompanyService {
 
 	private final EntityManager entityManager;
 
+	private final SuspensionEffects suspensionEffects;
+
+	/** {@code suspensionEffects} is lazy: the quotation module behind it reaches master data through the Directory. */
 	CompanyService(CompanyRepository companies, UserRepository users, AuditLogService audit, Notifier notifier,
-			CompanyRegistrationGaps registrationGaps, EntityManager entityManager) {
+			CompanyRegistrationGaps registrationGaps, EntityManager entityManager,
+			@Lazy SuspensionEffects suspensionEffects) {
 		this.companies = companies;
 		this.users = users;
 		this.audit = audit;
 		this.notifier = notifier;
 		this.registrationGaps = registrationGaps;
 		this.entityManager = entityManager;
+		this.suspensionEffects = suspensionEffects;
 	}
 
 	/**
@@ -270,10 +278,24 @@ public class CompanyService {
 	/**
 	 * ERGO Management suspends an approved company with a reason (client question 18): its users still sign in and what
 	 * is running goes on (decision D8); nothing new starts with it (D7, {@link DirectoryService#requireOpenForNewWork}).
+	 * Its unfinished RFQs and quotations stop, in the same transaction ({@link SuspensionEffects}, 18a-c, D5, D6).
 	 * Never in a "Login as" session (the filter refuses the path too).
 	 */
 	public CompanyView suspend(long id, String reason) {
 		return suspension(id, reason, ACTIVE, CompanyStatus.SUSPENDED);
+	}
+
+	/** What suspending the company would stop now, for Management's confirmation; changes nothing. */
+	public Impact suspensionImpact(long id) {
+		CurrentUser me = CurrentUser.get();
+		Company company = visible(me, id);
+		if (!canSuspend(me, company)) {
+			throw ApiException.forbidden("Only ERGO Management suspends a company");
+		}
+		if (company.status != ACTIVE) {
+			throw ApiException.conflict("Only an approved, active company can be suspended");
+		}
+		return suspensionEffects.preview(company.id, company.type);
 	}
 
 	public CompanyView liftSuspension(long id, String reason) {
@@ -297,7 +319,36 @@ public class CompanyService {
 		audit.reason(why); // stored with the status change: who, when, old and new status
 		company.status = to;
 		company.suspensionReason = to == ACTIVE ? null : why;
+		String detail = company.type.name().toLowerCase();
+		if (to == CompanyStatus.SUSPENDED) {
+			// written now: the status change keeps Management's reason (the effects bind their own), and the company row
+			// is locked before running work is looked at, so new work started meanwhile is either seen or refused
+			entityManager.flush();
+			detail += ": " + summary(suspensionEffects.apply(company.id, company.type));
+		}
+		NotificationKind kind = to == ACTIVE ? NotificationKind.COMPANY_SUSPENSION_LIFTED : NotificationKind.COMPANY_SUSPENDED;
+		notifier.send(kind, "company", company.id, company.name, detail,
+				Recipients.ergo(Role.ERGO_ADMIN, Role.ERGO_MANAGEMENT, Role.ERGO_RFQ, Role.ERGO_KAM));
+		// Quality works with the company too (D8) but has no RFQ or quotation access: told without the counts
+		notifier.send(kind, "company", company.id, company.name, company.type.name().toLowerCase(),
+				Recipients.ergo(Role.ERGO_QUALITY));
 		return toView(company, me);
+	}
+
+	/** ERGO's one line on what a suspension stopped. */
+	private static String summary(Impact impact) {
+		List<String> parts = new ArrayList<>();
+		count(parts, impact.rfqsCancelled(), "RFQ cancelled", "RFQs cancelled");
+		count(parts, impact.rfqsEndedApproved(), "RFQ ended as approved", "RFQs ended as approved");
+		count(parts, impact.quotationsWithdrawn(), "quotation withdrawn", "quotations withdrawn");
+		count(parts, impact.supplierQuotesTakenBack(), "supplier quote taken back", "supplier quotes taken back");
+		return parts.isEmpty() ? "no RFQ or quotation was running" : String.join(", ", parts);
+	}
+
+	private static void count(List<String> parts, int n, String one, String many) {
+		if (n > 0) {
+			parts.add(n + " " + (n == 1 ? one : many));
+		}
 	}
 
 	private static boolean canSuspend(CurrentUser me, Company company) {

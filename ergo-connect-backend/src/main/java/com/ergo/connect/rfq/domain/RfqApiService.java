@@ -268,6 +268,50 @@ class RfqApiService implements RfqApi {
 		}
 	}
 
+	/** What a customer's suspension ends (decision D6): everything not yet approved, declined, closed or cancelled. */
+	static final Set<RfqStatus> UNFINISHED = EnumSet.complementOf(EnumSet.of(CUSTOMER_APPROVED, CUSTOMER_DECLINED, CLOSED,
+			CANCELLED));
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<Long> unfinishedRfqsOf(long customerCompanyId) {
+		if (!ModuleSwitch.readable(Module.RFQ)) {
+			return List.of();
+		}
+		requireSuspending();
+		return rfqs.findByCustomerCompanyIdOrderByIdDesc(customerCompanyId).stream()
+			.filter(r -> UNFINISHED.contains(r.status))
+			.map(r -> r.id)
+			.sorted() // the order every suspension locks RFQs in
+			.toList();
+	}
+
+	@Override
+	public boolean endForSuspension(long rfqId, boolean partsApproved) {
+		ModuleSwitch.requireWritable(Module.RFQ);
+		requireSuspending();
+		jdbc.queryForList("SELECT rfq_id FROM rfqs WHERE rfq_id = ? FOR UPDATE", Long.class, rfqId);
+		Rfq rfq = rfqs.findById(rfqId).orElseThrow(() -> ApiException.notFound("RFQ"));
+		entityManager.flush(); // as in quotationProgress: the copy loaded before the lock may be stale
+		entityManager.refresh(rfq);
+		if (!UNFINISHED.contains(rfq.status)) {
+			return false;
+		}
+		rfq.status = partsApproved ? CUSTOMER_APPROVED : CANCELLED; // audited with the reason the caller bound
+		return true;
+	}
+
+	/**
+	 * Only ERGO Management itself decides a suspension, never a "Login as" view of it (CompanyService checks it; this
+	 * keeps another caller from ending RFQs).
+	 */
+	private static void requireSuspending() {
+		CurrentUser me = CurrentUser.get();
+		if (me.role() != ERGO_MANAGEMENT || me.impersonated()) {
+			throw ApiException.forbidden("Only a suspension decided by ERGO Management ends RFQs this way");
+		}
+	}
+
 	/**
 	 * Flow doc: each part has its own status; the RFQ's status summarises them. Decided parts (approved or rejected)
 	 * count as done; while a quotation waits for the customer the RFQ is "sent to customer", then on hold, then

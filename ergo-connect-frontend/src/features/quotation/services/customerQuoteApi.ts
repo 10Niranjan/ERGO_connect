@@ -1,8 +1,8 @@
 import { api } from '@/services/baseApi'
 import type { Named } from '@/features/rfq/rfqApi'
 
-/** Flow doc §5: waiting for the customer, then its answer (on hold is answered again). */
-export type ResponseStatus = 'WAITING' | 'ON_HOLD' | 'APPROVED' | 'REVISION_REQUESTED' | 'DECLINED'
+/** Flow doc §5: waiting for the customer, then its answer (on hold is answered again); withdrawn when a suspension stopped it. */
+export type ResponseStatus = 'WAITING' | 'ON_HOLD' | 'APPROVED' | 'REVISION_REQUESTED' | 'DECLINED' | 'WITHDRAWN'
 export type CustomerResponse = 'APPROVED' | 'REVISION_REQUESTED' | 'DECLINED' | 'ON_HOLD'
 
 /** What the customer sees of ERGO's terms for a part: ERGO's terms only, never a supplier or the margin. */

@@ -73,7 +73,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class CustomerQuoteService {
 
 	/** The role sheet (ModuleAccess), Quotation column: these customer roles see ERGO's quotations and answer them. */
-	private static final Set<Role> CUSTOMER_RESPONDERS = ModuleAccess.actors(Module.QUOTATION, CompanyType.CUSTOMER);
+	static final Set<Role> CUSTOMER_RESPONDERS = ModuleAccess.actors(Module.QUOTATION, CompanyType.CUSTOMER);
 
 	private final CustomerQuoteRepository customerQuotes;
 
@@ -243,9 +243,12 @@ public class CustomerQuoteService {
 			.filter(q -> me.companyType() == CompanyType.CUSTOMER && q.customerCompanyId == me.companyId()
 					&& CUSTOMER_RESPONDERS.contains(me.role()))
 			.orElseThrow(() -> ApiException.notFound("Quote"));
+		// before the RFQ is read: a suspension ending it waits for this answer or is seen by it (locks in its order)
+		quoteService.lockRfq(quote.rfqId);
 		CustomerRfqRef rfqRef = rfqs.forCustomer(quote.rfqId); // the RFQ's own customer scope applies too
 		if (!ResponseStatus.OPEN.contains(quote.responseStatus)) {
-			throw ApiException.conflict("This quotation has already been answered");
+			throw ApiException.conflict(quote.responseStatus == ResponseStatus.WITHDRAWN ? "This quotation is no longer open"
+					: "This quotation has already been answered");
 		}
 		if (!rfqRef.awaitingAnswer()) {
 			throw ApiException.conflict("This RFQ is no longer waiting for your answer");

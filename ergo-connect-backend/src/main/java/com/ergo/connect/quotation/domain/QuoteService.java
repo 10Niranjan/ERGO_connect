@@ -919,12 +919,17 @@ public class QuoteService {
 		}
 	}
 
+	/** The RFQ row, as every change to its quotes takes it before writing them, so two such changes never interleave. */
+	void lockRfq(long rfqId) {
+		jdbc.queryForList("SELECT rfq_id FROM rfqs WHERE rfq_id = ? FOR UPDATE", Long.class, rfqId);
+	}
+
 	/**
 	 * Reports how the RFQ's parts stand (flow doc: status per part); the RFQ module works its own status out from it.
 	 * Recalled parts are not with anyone, so they count as unassigned there.
 	 */
 	void progress(long rfqId) {
-		jdbc.queryForList("SELECT rfq_id FROM rfqs WHERE rfq_id = ? FOR UPDATE", Long.class, rfqId); // one summary at a time
+		lockRfq(rfqId); // one summary at a time
 		int withSupplier = 0;
 		int underReview = 0;
 		int accepted = 0;

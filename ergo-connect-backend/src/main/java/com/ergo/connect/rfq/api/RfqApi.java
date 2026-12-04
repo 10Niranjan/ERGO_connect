@@ -154,6 +154,19 @@ public interface RfqApi {
 	void distributing(long rfqId);
 
 	/**
+	 * A suspended customer's RFQs that are not finished (not approved, declined, closed or cancelled), oldest first: what
+	 * its suspension ends. For ERGO Management deciding a suspension only (403 for anyone else); no other record scope.
+	 */
+	List<Long> unfinishedRfqsOf(long customerCompanyId);
+
+	/**
+	 * Its customer is suspended (client 18a, 18c, decisions D1, D6): ends an unfinished RFQ as approved when some of its
+	 * parts are, otherwise cancels it. Nothing comes back when the suspension is lifted. False when it finished meanwhile.
+	 * For ERGO Management deciding a suspension only; needs the RFQ module writable.
+	 */
+	boolean endForSuspension(long rfqId, boolean partsApproved);
+
+	/**
 	 * One part as ERGO sees it, for the modules that start from an approved part (NPD). Empty unless the part exists
 	 * in an RFQ within the caller's ERGO scope.
 	 */

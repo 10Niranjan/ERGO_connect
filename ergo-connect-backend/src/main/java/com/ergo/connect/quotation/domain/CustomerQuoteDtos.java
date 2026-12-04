@@ -28,9 +28,12 @@ public final class CustomerQuoteDtos {
 	private CustomerQuoteDtos() {
 	}
 
-	/** SRS §14.4: waiting for the customer's review, then the customer's answer (on hold is answered again). */
+	/**
+	 * SRS §14.4: waiting for the customer's review, then the customer's answer (on hold is answered again). WITHDRAWN: a
+	 * suspension stopped it before the customer answered (decisions D5, D6); ERGO may issue a revised one.
+	 */
 	public enum ResponseStatus {
-		WAITING, ON_HOLD, APPROVED, REVISION_REQUESTED, DECLINED;
+		WAITING, ON_HOLD, APPROVED, REVISION_REQUESTED, DECLINED, WITHDRAWN;
 
 		/** Still waiting for the customer's final answer (an on-hold quotation is not answered yet). */
 		public static final Set<ResponseStatus> OPEN = EnumSet.of(WAITING, ON_HOLD);
@@ -43,6 +46,7 @@ public final class CustomerQuoteDtos {
 				case APPROVED -> QuoteStatus.CUSTOMER_APPROVED;
 				case REVISION_REQUESTED -> QuoteStatus.CUSTOMER_CORRECTION;
 				case DECLINED -> QuoteStatus.CUSTOMER_REJECTED;
+				case WITHDRAWN -> QuoteStatus.ACCEPTED; // the selected quote again, so ERGO can reissue the part
 			};
 		}
 	}

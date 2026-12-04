@@ -101,6 +101,14 @@ export interface Company {
   suspensionReason?: string | null
 }
 
+/** What suspending a company would stop now (decisions D5, D6); shown before ERGO Management confirms. */
+export interface SuspensionImpact {
+  rfqsCancelled: number
+  rfqsEndedApproved: number
+  quotationsWithdrawn: number
+  supplierQuotesTakenBack: number
+}
+
 export interface CompanyFilter {
   type?: CompanyType
   status?: CompanyStatus
@@ -131,7 +139,7 @@ export const STATUS_LABELS: Record<CompanyStatus, string> = {
   SUSPENDED: 'Suspended',
 }
 
-const companiesApi = api.enhanceEndpoints({ addTagTypes: ['Company', 'User'] }).injectEndpoints({
+const companiesApi = api.enhanceEndpoints({ addTagTypes: ['Company', 'User', 'Rfq', 'Quote', 'CustomerQuote'] }).injectEndpoints({
   endpoints: (build) => ({
     // the approved supplier list is { type: 'SUPPLIER', status: 'ACTIVE' }; the backend narrows within the caller's scope
     companies: build.query<Company[], CompanyFilter | void>({
@@ -171,7 +179,11 @@ const companiesApi = api.enhanceEndpoints({ addTagTypes: ['Company', 'User'] }).
     // ERGO Management, always with a reason (client question 18)
     suspendCompany: build.mutation<Company, { id: number; lift: boolean; reason: string }>({
       query: ({ id, lift, reason }) => ({ url: `/companies/${id}/${lift ? 'lift-suspension' : 'suspend'}`, method: 'POST', body: { reason } }),
-      invalidatesTags: ['Company'],
+      invalidatesTags: ['Company', 'Rfq', 'Quote', 'CustomerQuote'], // a suspension ends RFQs and quotations
+    }),
+    suspensionImpact: build.query<SuspensionImpact, number>({
+      query: (id) => ({ url: `/companies/${id}/suspension-impact` }),
+      keepUnusedDataFor: 0, // always what it would stop now
     }),
     setCompanyActive: build.mutation<Company, { id: number; active: boolean }>({
       query: ({ id, active }) => ({ url: `/companies/${id}/active`, method: 'PUT', body: { active } }),
@@ -191,4 +203,5 @@ export const {
   useSendCompanyForApprovalMutation,
   useSetCompanyActiveMutation,
   useSuspendCompanyMutation,
+  useSuspensionImpactQuery,
 } = companiesApi
